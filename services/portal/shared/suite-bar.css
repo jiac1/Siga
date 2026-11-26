@@ -1,34 +1,66 @@
-/* SIGA-DSS — barra superior compartida entre todas las apps integradas */
+/* SIGA-DSS — barra superior compartida entre todas las apps integradas.
+   suite-bar.js la inserta como primer hijo de <body> y compensa el padding
+   propio de cada app para que siempre ocupe todo el ancho. */
 #suite-bar{
   position:sticky; top:0; z-index:1000;
-  height:var(--su-bar-height);
-  display:flex; align-items:center; justify-content:space-between;
+  box-sizing:border-box;
+  height:var(--siga-bar-height);
+  display:flex; align-items:center; justify-content:space-between; gap:16px;
   padding:0 clamp(14px,3vw,28px);
-  background:var(--su-navy);
-  border-bottom:3px solid var(--su-red);
-  font-family:var(--su-font);
-  color:#fff;
+  background:rgba(255,255,255,.92);
+  -webkit-backdrop-filter:saturate(1.4) blur(10px);
+  backdrop-filter:saturate(1.4) blur(10px);
+  border-bottom:1px solid var(--siga-line);
+  font-family:var(--siga-font);
+  color:var(--siga-ink);
+  -webkit-font-smoothing:antialiased;
 }
-#suite-bar .suite-bar-left{display:flex; align-items:center; gap:14px; min-width:0}
+#suite-bar *{box-sizing:border-box}
+#suite-bar .suite-bar-left{display:flex; align-items:center; gap:12px; min-width:0}
 #suite-bar .suite-bar-brand{
-  display:flex; align-items:center; gap:8px;
+  display:flex; align-items:center; gap:9px;
   font-weight:700; font-size:15px; letter-spacing:-.01em;
-  color:#fff; text-decoration:none; white-space:nowrap;
+  color:var(--siga-ink); text-decoration:none; white-space:nowrap;
 }
-#suite-bar .suite-bar-brand .dot{
-  width:9px; height:9px; border-radius:50%; background:var(--su-red);
-  display:inline-block;
+#suite-bar .suite-bar-mark{
+  width:28px; height:28px; border-radius:8px; flex-shrink:0;
+  display:grid; place-items:center;
+  background:var(--siga-brand); color:#fff; font-size:14px; font-weight:800;
 }
-#suite-bar .suite-bar-sep{color:#5b7495; font-size:13px}
+#suite-bar .suite-bar-brand small{
+  display:block; font-size:10px; font-weight:600; letter-spacing:.08em;
+  text-transform:uppercase; color:var(--siga-ink-2); line-height:1;
+}
+#suite-bar .suite-bar-brand b{display:block; line-height:1.1}
+#suite-bar .suite-bar-sep{color:var(--siga-line); font-size:20px; font-weight:300}
 #suite-bar .suite-bar-app{
-  font-size:13px; color:#bcd0e8; font-weight:600;
+  font-size:14px; color:var(--siga-ink); font-weight:600;
   overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
 }
-#suite-bar .suite-bar-right{display:flex; align-items:center; gap:10px; flex-shrink:0}
-#suite-bar a.suite-bar-link{
-  font-size:12.5px; font-weight:600; color:#e8eef7; text-decoration:none;
-  padding:6px 12px; border-radius:6px; border:1px solid rgba(255,255,255,.25);
-  transition:background .15s;
+#suite-bar .suite-bar-right{display:flex; align-items:center; gap:8px; flex-shrink:0}
+#suite-bar .suite-bar-user{
+  display:flex; align-items:center; gap:8px;
+  font-size:13px; color:var(--siga-ink-2); margin-right:4px;
 }
-#suite-bar a.suite-bar-link:hover{background:rgba(255,255,255,.12)}
-#suite-bar .suite-bar-user{font-size:12.5px; color:#9db6d4}
+#suite-bar .suite-bar-avatar{
+  width:28px; height:28px; border-radius:50%;
+  display:grid; place-items:center;
+  background:var(--siga-brand-soft); color:var(--siga-brand);
+  font-size:12px; font-weight:700;
+}
+#suite-bar a.suite-bar-link{
+  font-size:13px; font-weight:600; color:var(--siga-ink); text-decoration:none;
+  padding:7px 14px; border-radius:99px; border:1px solid var(--siga-line);
+  background:var(--siga-surface);
+  transition:border-color .15s,color .15s,background .15s;
+}
+#suite-bar a.suite-bar-link:hover{border-color:var(--siga-brand); color:var(--siga-brand)}
+#suite-bar a.suite-bar-link.primario{background:var(--siga-brand); border-color:var(--siga-brand); color:#fff}
+#suite-bar a.suite-bar-link.primario:hover{background:var(--siga-brand-hover)}
+
+@media (max-width:640px){
+  #suite-bar .suite-bar-brand small,
+  #suite-bar .suite-bar-user span.nombre{display:none}
+  #suite-bar .suite-bar-app{font-size:13px}
+}
+@media print{#suite-bar{display:none}}

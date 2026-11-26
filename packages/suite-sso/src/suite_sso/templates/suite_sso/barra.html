@@ -1,37 +1,52 @@
 {% comment %}
 Barra superior común de SIGA-DSS para módulos Django. Única fuente para
-todos los servicios Python (antes estaba copiada a mano en cada app).
+todos los servicios Python; replica services/portal/shared/suite-bar.css.
 Se dibuja solo en modo suite. Uso: {% include "suite_sso/barra.html" %}
-justo después de <body>. La altura queda en --su-bar-height para que cada
-app ajuste su layout si tiene elementos fijos.
+justo después de <body> (y suite_sso/tema.html en el <head>). La altura
+queda en --siga-bar-height para que cada app ajuste su layout si tiene
+elementos fijos.
 {% endcomment %}
 {% if suite.activa %}
 <style>
-  :root{--su-bar-height:44px}
-  #suite-bar{position:sticky;top:0;z-index:1000;height:var(--su-bar-height);display:flex;align-items:center;
-    justify-content:space-between;padding:0 clamp(12px,3vw,28px);background:#102338;border-bottom:3px solid #d8232a;
-    font-family:"Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;color:#fff;box-sizing:border-box}
+  #suite-bar{position:sticky;top:0;z-index:1000;box-sizing:border-box;height:var(--siga-bar-height,56px);display:flex;align-items:center;
+    justify-content:space-between;gap:16px;padding:0 clamp(14px,3vw,28px);background:rgba(255,255,255,.94);
+    -webkit-backdrop-filter:saturate(1.4) blur(10px);backdrop-filter:saturate(1.4) blur(10px);
+    border-bottom:1px solid var(--siga-line,#E2E2DC);font-family:var(--siga-font,"Segoe UI",system-ui,sans-serif);
+    color:var(--siga-ink,#191B16);-webkit-font-smoothing:antialiased}
+  #suite-bar *{box-sizing:border-box}
   #suite-bar a{color:inherit;text-decoration:none}
   #suite-bar .sb-left{display:flex;align-items:center;gap:12px;min-width:0}
-  #suite-bar .sb-brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px;white-space:nowrap}
-  #suite-bar .sb-dot{width:9px;height:9px;border-radius:50%;background:#d8232a;display:inline-block}
-  #suite-bar .sb-sep{color:#5b7495;font-size:13px}
-  #suite-bar .sb-app{font-size:13px;color:#bcd0e8;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  #suite-bar .sb-right{display:flex;align-items:center;gap:10px;flex-shrink:0}
-  #suite-bar .sb-user{font-size:12.5px;color:#9db6d4}
-  #suite-bar .sb-link{font-size:12.5px;font-weight:600;color:#e8eef7;padding:5px 11px;border-radius:6px;border:1px solid rgba(255,255,255,.25)}
-  #suite-bar .sb-link:hover{background:rgba(255,255,255,.12)}
-  @media (max-width:560px){#suite-bar .sb-user{display:none}}
+  #suite-bar .sb-brand{display:flex;align-items:center;gap:9px;font-weight:700;font-size:15px;white-space:nowrap;letter-spacing:-.01em}
+  #suite-bar .sb-mark{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;background:var(--siga-brand,#1D6B55);
+    color:#fff;font-size:14px;font-weight:800;flex-shrink:0}
+  #suite-bar .sb-brand b{display:block;line-height:1.1}
+  #suite-bar .sb-brand small{display:block;font-size:10px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;
+    color:var(--siga-ink-2,#5B5E56);line-height:1}
+  #suite-bar .sb-sep{color:var(--siga-line,#E2E2DC);font-size:20px;font-weight:300}
+  #suite-bar .sb-app{font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #suite-bar .sb-right{display:flex;align-items:center;gap:8px;flex-shrink:0}
+  #suite-bar .sb-user{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--siga-ink-2,#5B5E56);margin-right:4px}
+  #suite-bar .sb-avatar{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;
+    background:var(--siga-brand-soft,#E7F1EC);color:var(--siga-brand,#1D6B55);font-size:12px;font-weight:700}
+  #suite-bar .sb-link{font-size:13px;font-weight:600;padding:7px 14px;border-radius:99px;border:1px solid var(--siga-line,#E2E2DC);
+    background:#fff;transition:border-color .15s,color .15s}
+  #suite-bar .sb-link:hover{border-color:var(--siga-brand,#1D6B55);color:var(--siga-brand,#1D6B55)}
+  @media (max-width:640px){#suite-bar .sb-brand small,#suite-bar .sb-user .sb-nombre{display:none}}
+  @media print{#suite-bar{display:none}}
 </style>
 <nav id="suite-bar" aria-label="SIGA-DSS">
   <div class="sb-left">
-    <a class="sb-brand" href="{{ suite.portal_url }}"><span class="sb-dot"></span>SIGA-DSS</a>
-    <span class="sb-sep">/</span>
+    <a class="sb-brand" href="{{ suite.portal_url }}" aria-label="SIGA-DSS, volver a mis aplicaciones">
+      <span class="sb-mark" aria-hidden="true">S</span><span><b>SIGA-DSS</b><small>Gestión académica</small></span>
+    </a>
+    <span class="sb-sep" aria-hidden="true">/</span>
     <span class="sb-app">{{ suite.modulo_nombre }}</span>
   </div>
   <div class="sb-right">
-    {% if suite.usuario %}<span class="sb-user">{{ suite.usuario.nombre }} · {{ suite.usuario.organizacion_nombre|default:suite.usuario.organizacion }}</span>{% endif %}
-    <a class="sb-link" href="{{ suite.portal_url }}">Inicio</a>
+    {% if suite.usuario %}<span class="sb-user" title="{{ suite.usuario.organizacion_nombre|default:suite.usuario.organizacion }}">
+      <span class="sb-avatar" aria-hidden="true">{{ suite.usuario.nombre|slice:":1"|upper }}</span>
+      <span class="sb-nombre">{{ suite.usuario.nombre }}</span></span>{% endif %}
+    <a class="sb-link" href="{{ suite.portal_url }}">Aplicaciones</a>
     <a class="sb-link" href="{{ suite.logout_url }}">Salir</a>
   </div>
 </nav>

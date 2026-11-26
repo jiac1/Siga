@@ -1,10 +1,10 @@
 {% extends 'heatmap/base.html' %}
 
-{% block title %}Resultados · Heatmap Salas{% endblock %}
+{% block title %}Resultados · Mapa de calor{% endblock %}
 
 {% block nav_extra %}
 <a href="data:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64,{{ excel_b64 }}" download="{{ excel_nombre }}" class="btn btn-success" style="font-size:.85rem;">
-  📥 Descargar Excel
+  <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg> Descargar Excel
 </a>
 {% endblock %}
 
@@ -134,7 +134,7 @@
 <!-- ENCABEZADO -->
 <div class="page-header">
   <div>
-    <h1>📊 Resultados del Heatmap</h1>
+    <h1>Resultados del mapa de calor</h1>
     <div class="sub">Archivo: {{ nombre_archivo }}</div>
   </div>
   <a href="{% url 'home' %}" class="btn btn-outline">← Nuevo archivo</a>
@@ -166,9 +166,9 @@
 
 <!-- TABS -->
 <div class="tabs">
-  <button class="tab-btn active" onclick="showTab('heatmap',this)">🔥 Heatmap por Edificio</button>
-  <button class="tab-btn" onclick="showTab('libres',this)">🪑 Salas Libres</button>
-  <button class="tab-btn" onclick="showTab('indice',this)">📋 Índice de Salas</button>
+  <button class="tab-btn active" onclick="showTab('heatmap',this)">Mapa por edificio</button>
+  <button class="tab-btn" onclick="showTab('libres',this)">Salas libres</button>
+  <button class="tab-btn" onclick="showTab('indice',this)">Índice de salas</button>
 </div>
 
 <!-- TAB 1: HEATMAP -->
@@ -176,7 +176,7 @@
   {% for edificio in heatmap_data %}
   <div class="card section-sep">
     <div class="edificio-header">
-      <h3>🏢 Edificio {{ edificio.edificio }}</h3>
+      <h3><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v16M14 9h5a1 1 0 0 1 1 1v11M2 21h20M8 8h2M8 12h2M8 16h2"/></svg> Edificio {{ edificio.edificio }}</h3>
       <span class="salas-count">{{ edificio.total_salas }} sala{{ edificio.total_salas|pluralize:"s" }}</span>
     </div>
     <div class="table-wrap">
@@ -258,7 +258,7 @@
 <!-- TAB 3: ÍNDICE -->
 <div id="tab-indice" class="tab-panel">
   <div class="filter-row">
-    <input type="text" id="filtro-sala" placeholder="🔍 Buscar sala o edificio..." oninput="filtrarIndice()" style="width:280px;">
+    <input type="text" id="filtro-sala" placeholder="Buscar sala o edificio…" aria-label="Buscar sala o edificio" oninput="filtrarIndice()" style="width:280px;">
     <select id="filtro-edificio" onchange="filtrarIndice()">
       <option value="">Todos los edificios</option>
       {% for edificio in heatmap_data %}

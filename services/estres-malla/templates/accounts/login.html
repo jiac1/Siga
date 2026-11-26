@@ -3,24 +3,21 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Acceso — MallaIQ</title>
+<title>Ingresar · Estrés de malla · SIGA-DSS</title>
+{% include "suite_sso/tema.html" %}
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css">
 <style>
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 :root {
-  --bg: #fff; --bg2: #f5f5f3; --t1: #1a1a18; --t2: #5a5a56;
-  --b2: rgba(0,0,0,.10); --r: 8px; --rl: 12px;
-  --accent: #1a5fa5; --danger-bg: #fdecea; --danger: #7f1d1d;
+  --bg: var(--siga-surface); --bg2: var(--siga-bg); --t1: var(--siga-ink); --t2: var(--siga-ink-2);
+  --b2: var(--siga-line); --r: var(--siga-r); --rl: var(--siga-r-xl);
+  --accent: var(--siga-brand); --danger-bg: var(--siga-err-bg); --danger: var(--siga-err);
 }
-@media (prefers-color-scheme: dark) {
-  :root { --bg: #1c1c1a; --bg2: #252523; --t1: #e8e8e2; --t2: #a0a09a;
-          --b2: rgba(255,255,255,.10); }
-}
-body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+body { font-family: var(--siga-font); -webkit-font-smoothing: antialiased;
        background: var(--bg2); color: var(--t1); min-height: 100vh;
        display: flex; align-items: center; justify-content: center; }
 .box {
-  width: 100%; max-width: 380px; padding: 0 20px;
+  width: 100%; max-width: 400px; padding: 0 20px;
 }
 .logo {
   text-align: center; margin-bottom: 28px;
@@ -30,36 +27,36 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   border-radius: 14px; display: flex; align-items: center;
   justify-content: center; margin: 0 auto 12px;
 }
-.logo h1 { font-size: 22px; font-weight: 600; letter-spacing: -.3px; }
-.logo p  { font-size: 12px; color: var(--t2); margin-top: 3px; }
+.logo h1 { font-size: 24px; font-weight: 800; letter-spacing: -.02em; }
+.logo p  { font-size: 14px; color: var(--t2); margin-top: 3px; }
 .card {
-  background: var(--bg); border: .5px solid var(--b2);
-  border-radius: var(--rl); padding: 24px;
+  background: var(--bg); border: 1px solid var(--b2);
+  border-radius: var(--rl); padding: 30px; box-shadow: var(--siga-shadow);
 }
-label { font-size: 11.5px; font-weight: 500; color: var(--t2);
+label { font-size: 13px; font-weight: 600; color: var(--t1);
         display: block; margin-bottom: 5px; }
 input {
-  width: 100%; padding: 9px 12px; border: .5px solid var(--b2);
-  border-radius: var(--r); font-size: 13px; font-family: inherit;
+  width: 100%; padding: 12px 14px; border: 1px solid var(--b2);
+  border-radius: var(--r); font-size: 15px; font-family: inherit;
   background: var(--bg); color: var(--t1); margin-bottom: 14px;
   transition: border-color .1s;
 }
-input:focus { outline: none; border-color: var(--accent); }
+input:focus { outline: none; border-color: var(--accent); box-shadow: var(--siga-focus); }
 .btn {
-  width: 100%; padding: 10px; background: var(--t1); color: var(--bg);
-  border: none; border-radius: var(--r); font-size: 13px; font-weight: 500;
+  width: 100%; padding: 13px; background: var(--accent); color: #fff;
+  border: none; border-radius: 99px; font-size: 15px; font-weight: 700;
   cursor: pointer; font-family: inherit; display: flex;
   align-items: center; justify-content: center; gap: 7px;
 }
-.btn:hover { opacity: .85; }
+.btn:hover { background: var(--siga-brand-hover); }
 .alert {
   background: var(--danger-bg); color: var(--danger);
-  border: .5px solid #f0a09a; border-radius: var(--r);
+  border: 1px solid rgba(199,60,46,.25); border-radius: var(--r);
   padding: 9px 12px; font-size: 12px; margin-bottom: 14px;
   display: flex; align-items: center; gap: 7px;
 }
 .footer-txt {
-  text-align: center; font-size: 10.5px; color: var(--t2); margin-top: 18px;
+  text-align: center; font-size: 12px; color: var(--t2); margin-top: 18px;
 }
 </style>
 </head>
@@ -69,8 +66,8 @@ input:focus { outline: none; border-color: var(--accent); }
     <div class="logo-icon">
       <i class="ti ti-chart-grid-dots" style="font-size:26px;color:#fff"></i>
     </div>
-    <h1>MallaIQ</h1>
-    <p>Análisis de estrés de malla curricular</p>
+    <h1>Estrés de malla</h1>
+    <p>MallaIQ · análisis de cuellos de botella de la malla curricular</p>
   </div>
 
   <div class="card">
@@ -98,7 +95,7 @@ input:focus { outline: none; border-color: var(--accent); }
   </div>
 
   <div class="footer-txt">
-    MallaIQ · UNAB Campus Antonio Varas · 2026
+    SIGA-DSS · Universidad Andrés Bello
   </div>
 </div>
 </body>

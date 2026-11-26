@@ -1,6 +1,6 @@
 {% extends 'heatmap/base.html' %}
 
-{% block title %}Heatmap Salas · Inicio{% endblock %}
+{% block title %}Mapa de calor de salas{% endblock %}
 
 {% block content %}
 <style>
@@ -11,10 +11,8 @@
   .hero h1 {
     font-size: 2.6rem;
     font-weight: 800;
-    background: linear-gradient(135deg, #a78bfa, #6c63ff);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
+    color: var(--text);
+    letter-spacing: -.03em;
     margin-bottom: .8rem;
   }
   .hero p {
@@ -45,7 +43,7 @@
   }
   .drop-zone:hover, .drop-zone.dragover {
     border-color: var(--accent);
-    background: rgba(108,99,255,.06);
+    background: var(--siga-brand-soft);
   }
   .drop-zone input[type=file] {
     position: absolute;
@@ -70,7 +68,7 @@
   }
   .file-info .icon { font-size: 1.5rem; }
   .file-info .name { font-size: .9rem; font-weight: 600; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .file-info .remove { cursor: pointer; color: var(--muted); font-size: 1.1rem; }
+  .file-info .remove { cursor: pointer; color: var(--muted); font-size: 1.3rem; background: none; border: 0; line-height: 1; padding: 0 .2rem; }
   .file-info .remove:hover { color: var(--danger); }
 
   .btn-upload {
@@ -96,7 +94,7 @@
     width: 200px;
     text-align: center;
   }
-  .feat .ico { font-size: 2rem; margin-bottom: .5rem; }
+  .feat .ico { width: 52px; height: 52px; margin: 0 auto .7rem; border-radius: 14px; background: var(--siga-brand-soft); }
   .feat .ttl { font-size: .85rem; font-weight: 700; margin-bottom: .3rem; }
   .feat .dsc { font-size: .75rem; color: var(--muted); line-height: 1.5; }
 </style>
@@ -107,7 +105,7 @@
 
   <div class="upload-card">
     {% if error %}
-    <div class="alert alert-error">⚠️ {{ error }}</div>
+    <div class="alert alert-error" role="alert">{{ error }}</div>
     {% endif %}
 
     <form method="post" action="{% url 'procesar' %}" enctype="multipart/form-data" id="upload-form">
@@ -115,19 +113,19 @@
 
       <div class="drop-zone" id="drop-zone">
         <input type="file" name="archivo" id="file-input" accept=".xlsx">
-        <div class="drop-icon">📊</div>
+        <div class="drop-icon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V5M7 10l5-5 5 5M5 20h14"/></svg></div>
         <div class="drop-title">Arrastra tu archivo aquí</div>
         <div class="drop-sub">o haz clic para seleccionar · Solo .xlsx</div>
       </div>
 
       <div class="file-info" id="file-info">
-        <span class="icon">📄</span>
+        <span class="icon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg></span>
         <span class="name" id="file-name"></span>
-        <span class="remove" id="file-remove" title="Quitar">✕</span>
+        <button type="button" class="remove" id="file-remove" title="Quitar archivo" aria-label="Quitar archivo">×</button>
       </div>
 
       <button type="submit" class="btn btn-primary btn-upload" id="btn-submit" disabled>
-        ⚡ Generar Heatmap
+        Generar mapa de calor
       </button>
     </form>
   </div>
@@ -135,18 +133,18 @@
 
 <div class="features">
   <div class="feat">
-    <div class="ico">🔥</div>
-    <div class="ttl">Heatmap Visual</div>
+    <div class="ico"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9.3h16M4 14.6h16M9.3 4v16M14.6 4v16"/></svg></div>
+    <div class="ttl">Mapa de calor</div>
     <div class="dsc">Ocupación por edificio, módulo y día con escala de colores</div>
   </div>
   <div class="feat">
-    <div class="ico">🪑</div>
-    <div class="ttl">Salas Libres</div>
+    <div class="ico"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V5a1 1 0 0 1 1-1h9l4 4v12"/><path d="M3 20h18M14 12h.01"/></svg></div>
+    <div class="ttl">Salas libres</div>
     <div class="dsc">Consulta qué salas están disponibles en cada módulo</div>
   </div>
   <div class="feat">
-    <div class="ico">📥</div>
-    <div class="ttl">Exportar Excel</div>
+    <div class="ico"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></div>
+    <div class="ttl">Exportar a Excel</div>
     <div class="dsc">Descarga el reporte completo en formato .xlsx</div>
   </div>
 </div>

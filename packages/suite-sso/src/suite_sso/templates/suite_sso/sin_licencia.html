@@ -4,17 +4,23 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Módulo no habilitado · SIGA-DSS</title>
+{% include "suite_sso/tema.html" %}
 <style>
-  body{margin:0;font-family:"Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;background:#eaeef3;color:#0d1a2c}
-  main{max-width:520px;margin:12vh auto;background:#fff;border-radius:14px;padding:32px;box-shadow:0 14px 44px rgba(16,35,56,.15)}
-  h1{font-size:20px;margin:0 0 8px}
-  p{color:#566276;line-height:1.55}
-  a{display:inline-block;margin-top:14px;background:#102338;color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;font-weight:600}
+  body{margin:0;font-family:var(--siga-font);background:var(--siga-bg);color:var(--siga-ink);-webkit-font-smoothing:antialiased}
+  main{max-width:540px;margin:12vh auto;background:var(--siga-surface);border:1px solid var(--siga-line);border-radius:var(--siga-r-xl);
+    padding:36px;box-shadow:var(--siga-shadow)}
+  .icono{width:48px;height:48px;border-radius:14px;background:var(--siga-warn-bg);color:var(--siga-warn);display:grid;place-items:center;
+    font-size:22px;font-weight:800;margin-bottom:18px}
+  h1{font-size:22px;letter-spacing:-.02em;margin:0 0 10px}
+  p{color:var(--siga-ink-2);line-height:1.6;margin:0}
+  a{display:inline-block;margin-top:22px;background:var(--siga-brand);color:#fff;text-decoration:none;padding:11px 20px;border-radius:99px;font-weight:700}
+  a:hover{background:var(--siga-brand-hover)}
 </style>
 </head>
 <body>
 {% include "suite_sso/barra.html" %}
 <main>
+  <div class="icono" aria-hidden="true">!</div>
   <h1>Este módulo no está habilitado para tu cuenta</h1>
   <p><strong>{{ suite.modulo_nombre }}</strong> no está disponible para tu cuenta: tu institución
      ({{ identidad.organizacion_nombre|default:identidad.organizacion }}) no tiene una licencia activa del módulo

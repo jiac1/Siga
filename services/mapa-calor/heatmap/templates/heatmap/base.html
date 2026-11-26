@@ -3,25 +3,29 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>{% block title %}Mapa de Calor · Salas{% endblock %}</title>
+  <title>{% block title %}Mapa de calor de salas{% endblock %} · SIGA-DSS</title>
+  {% include "suite_sso/tema.html" %}
   <style>
     :root {
-      --bg:       #0f1117;
-      --surface:  #1a1d27;
-      --surface2: #22263a;
-      --border:   #2e3250;
-      --accent:   #6c63ff;
-      --accent2:  #a78bfa;
-      --text:     #e2e8f0;
-      --muted:    #8892b0;
+      /* Paleta de la suite SIGA-DSS (suite_sso/tema.html) */
+      --bg:       var(--siga-bg);
+      --surface:  var(--siga-surface);
+      --surface2: var(--siga-surface-2);
+      --border:   var(--siga-line);
+      --accent:   var(--siga-brand);
+      --accent2:  var(--siga-brand);
+      --text:     var(--siga-ink);
+      --muted:    var(--siga-ink-2);
+      /* Escala del mapa de calor (codifica datos; no es color de marca) */
       --success:  #63BE7B;
       --warn:     #FFEB84;
       --danger:   #F8696B;
-      --radius:   12px;
+      --radius:   var(--siga-r-lg);
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      font-family: 'Segoe UI', system-ui, sans-serif;
+      font-family: var(--siga-font);
+      -webkit-font-smoothing: antialiased;
       background: var(--bg);
       color: var(--text);
       min-height: 100vh;
@@ -50,6 +54,8 @@
       gap: .5rem;
     }
     .nav-brand span { color: var(--text); }
+    .nav-brand small { color: var(--muted); font-weight: 500; font-size: .9rem; }
+    .nav-mark { width: 26px; height: 26px; border-radius: 7px; background: linear-gradient(135deg, #63BE7B, #FFEB84 55%, #F8696B); }
 
     /* CONTENEDOR */
     .container { max-width: 1400px; margin: 0 auto; padding: 2rem; }
@@ -60,7 +66,7 @@
       align-items: center;
       gap: .4rem;
       padding: .6rem 1.4rem;
-      border-radius: 8px;
+      border-radius: 99px;
       border: none;
       font-size: .9rem;
       font-weight: 600;
@@ -70,10 +76,10 @@
     }
     .btn:active { transform: scale(.97); }
     .btn-primary  { background: var(--accent); color: #fff; }
-    .btn-primary:hover { opacity: .88; }
+    .btn-primary:hover { background: var(--siga-brand-hover); }
     .btn-outline  { background: transparent; border: 1px solid var(--border); color: var(--text); }
     .btn-outline:hover { border-color: var(--accent2); color: var(--accent2); }
-    .btn-success  { background: #16a34a; color: #fff; }
+    .btn-success  { background: var(--siga-ok); color: #fff; }
     .btn-success:hover { opacity: .88; }
 
     /* ALERTAS */
@@ -83,7 +89,7 @@
       margin-bottom: 1.5rem;
       font-size: .9rem;
     }
-    .alert-error { background: rgba(248,105,107,.15); border: 1px solid rgba(248,105,107,.4); color: #fca5a5; }
+    .alert-error { background: var(--siga-err-bg); border: 1px solid rgba(199,60,46,.25); color: var(--siga-err); }
 
     /* TABS */
     .tabs { display: flex; gap: .5rem; margin-bottom: 1.5rem; flex-wrap: wrap; }
@@ -123,11 +129,11 @@
     }
     td {
       padding: .5rem .8rem;
-      border-bottom: 1px solid rgba(46,50,80,.5);
+      border-bottom: 1px solid var(--siga-line-2);
       vertical-align: middle;
     }
     tr:last-child td { border-bottom: none; }
-    tr:hover td { background: rgba(108,99,255,.05); }
+    tr:hover td { background: rgba(29,107,85,.04); }
 
     /* CELDA HEATMAP */
     .heat-cell {
@@ -207,6 +213,12 @@
       background: linear-gradient(to right, #63BE7B, #FFEB84, #F8696B);
     }
 
+    /* Íconos SVG de línea */
+    svg.i { width: 1.15em; height: 1.15em; stroke: currentColor; fill: none; stroke-width: 1.9;
+            stroke-linecap: round; stroke-linejoin: round; vertical-align: -.2em; flex-shrink: 0; }
+    .ico svg.i, .drop-icon svg.i { width: 30px; height: 30px; color: var(--siga-brand); }
+    .ico, .drop-icon { display: grid; place-items: center; }
+
     footer {
       text-align: center;
       padding: 2rem;
@@ -220,7 +232,7 @@
 <body>
 {% include "suite_sso/barra.html" %}
 <nav>
-  <a href="{% url 'home' %}" class="nav-brand">🔥 <span>Heatmap</span> Salas</a>
+  <a href="{% url 'home' %}" class="nav-brand"><span class="nav-mark" aria-hidden="true"></span><span>Mapa de calor</span><small>de salas</small></a>
   {% block nav_extra %}{% endblock %}
 </nav>
 
@@ -228,7 +240,7 @@
   {% block content %}{% endblock %}
 </div>
 
-<footer>Mapa de Calor · Distribución de Salas por Campus</footer>
+<footer>SIGA-DSS · Mapa de calor de salas · Distribución de la ocupación por campus</footer>
 
 {% block scripts %}{% endblock %}
 </body>

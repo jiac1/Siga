@@ -1,19 +1,68 @@
-/* SIGA-DSS — Design tokens
-   Paleta tomada de la app "Malla curricular" ya existente, para que toda
-   la Suite se sienta parte de la misma identidad visual desde el día 1. */
+/* SIGA-DSS — Tokens de diseño de la suite.
+   Identidad única del proyecto (la misma del sitio SIGA, el póster y la
+   presentación): verde editorial sobre fondo papel, tipografía Hanken Grotesk.
+
+   Convención:
+     --siga-*  tokens nuevos (usar estos en código nuevo).
+     --su-*    alias históricos que siguen funcionando en las apps existentes. */
+@import url("https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap");
+
 :root{
-  --su-navy:#102338;
-  --su-navy-2:#1d3e63;
-  --su-red:#d8232a;
-  --su-bg:#eaeef3;
-  --su-surface:#ffffff;
-  --su-surface-2:#f6f8fb;
-  --su-ink:#0d1a2c;
-  --su-ink-soft:#566276;
-  --su-ink-faint:#8794a6;
-  --su-line:#dde3ec;
-  --su-shadow:0 1px 2px rgba(16,35,56,.06),0 6px 18px rgba(16,35,56,.07);
-  --su-shadow-lg:0 14px 44px rgba(16,35,56,.20);
-  --su-font:"Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;
-  --su-bar-height:52px;
+  /* Color de marca */
+  --siga-brand:#1D6B55;
+  --siga-brand-hover:#175340;
+  --siga-brand-strong:#12392E;      /* cabeceras y superficies oscuras */
+  --siga-brand-2:#23805F;
+  --siga-brand-soft:#E7F1EC;
+  --siga-brand-line:#C6DDD2;
+
+  /* Superficies y texto */
+  --siga-bg:#F6F6F2;
+  --siga-bg-2:#EFEFEA;
+  --siga-surface:#FFFFFF;
+  --siga-surface-2:#F4F4EF;
+  --siga-ink:#191B16;
+  --siga-ink-2:#5B5E56;
+  --siga-ink-3:#8E9189;              /* solo texto secundario grande o decorativo */
+  --siga-line:#E2E2DC;
+  --siga-line-2:#ECECE6;
+
+  /* Estados */
+  --siga-ok:#2A9D5C;   --siga-ok-bg:#E9F6EE;
+  --siga-warn:#B7791F; --siga-warn-bg:#FBF3E1;
+  --siga-high:#DD6F2E; --siga-high-bg:#FBEDE4;
+  --siga-err:#C73C2E;  --siga-err-bg:#FAE9E6;
+  --siga-info:#2F6FB0; --siga-info-bg:#E8F0F9;
+
+  /* Forma, sombra, tipografía y foco */
+  --siga-r-sm:8px; --siga-r:10px; --siga-r-lg:16px; --siga-r-xl:24px;
+  --siga-shadow:0 1px 2px rgba(25,27,22,.05),0 4px 14px rgba(25,27,22,.06);
+  --siga-shadow-lg:0 18px 48px rgba(25,27,22,.14);
+  --siga-font:"Hanken Grotesk","Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;
+  --siga-mono:"JetBrains Mono",ui-monospace,"Cascadia Mono",Consolas,monospace;
+  --siga-focus:0 0 0 3px rgba(29,107,85,.32);
+  --siga-bar-height:56px;
+
+  /* Alias históricos (--su-*) */
+  --su-navy:var(--siga-brand-strong);
+  --su-navy-2:var(--siga-brand);
+  --su-red:var(--siga-brand-2);
+  --su-bg:var(--siga-bg);
+  --su-surface:var(--siga-surface);
+  --su-surface-2:var(--siga-surface-2);
+  --su-ink:var(--siga-ink);
+  --su-ink-soft:var(--siga-ink-2);
+  --su-ink-faint:var(--siga-ink-3);
+  --su-line:var(--siga-line);
+  --su-shadow:var(--siga-shadow);
+  --su-shadow-lg:var(--siga-shadow-lg);
+  --su-font:var(--siga-font);
+  --su-bar-height:var(--siga-bar-height);
 }
+
+/* Foco visible y accesible en toda la suite */
+:where(a,button,input,select,textarea,summary,[tabindex]):focus-visible{
+  outline:2px solid var(--siga-brand);
+  outline-offset:2px;
+}
+::selection{background:var(--siga-brand-soft);color:var(--siga-ink)}

@@ -1,0 +1,61 @@
+/* SIGA-DSS — Tema común aplicado a las apps existentes.
+   Cada app nació con su propia paleta en variables CSS locales. En lugar de
+   reescribir cada hoja de estilo, este archivo reasigna esas variables a los
+   tokens de la suite (tokens.css). Se carga al final del <head> (lo agrega
+   suite-bar.js) y usa `html:root`, de mayor especificidad que `:root`, para
+   ganar siempre sobre la paleta local.
+
+   Los colores de áreas de formación de las mallas (--a-*, --t-*) NO se tocan:
+   son una codificación categórica de datos, no de marca. */
+
+html:root{
+  /* Comunes (malla, convalidación, horarios) */
+  --bg:var(--siga-bg);
+  --surface:var(--siga-surface);
+  --surface-2:var(--siga-surface-2);
+  --ink:var(--siga-ink);
+  --ink-soft:var(--siga-ink-2);
+  --ink-faint:var(--siga-ink-3);
+  --line:var(--siga-line);
+  --line-2:var(--siga-line-2);
+  --muted:var(--siga-ink-2);
+  --soft:var(--siga-surface-2);
+  --shadow:var(--siga-shadow);
+  --shadow-lg:var(--siga-shadow-lg);
+  --font:var(--siga-font);
+
+  /* Malla curricular */
+  --navy:var(--siga-brand-strong);
+  --navy-2:var(--siga-brand);
+  --red:var(--siga-brand-2);
+
+  /* Convalidación */
+  --brand:var(--siga-brand-strong);
+  --brand-2:var(--siga-brand);
+  --accent:var(--siga-brand-2);
+  --accent-d:var(--siga-brand-hover);
+  --accent-deep:var(--siga-brand-hover);
+  --warn:var(--siga-warn);
+  --warn-tint:var(--siga-warn-bg);
+  --err:var(--siga-err);
+
+  /* Generador de horarios */
+  --bg2:var(--siga-bg-2);
+  --surface2:var(--siga-surface-2);
+  --border:var(--siga-line);
+  --border2:#D3D3CB;
+  --text:var(--siga-ink);
+  --faint:var(--siga-ink-3);
+  --teal:var(--siga-brand);
+  --teal-d:var(--siga-brand-hover);
+  --teal-dd:var(--siga-brand-strong);
+  --glow:rgba(29,107,85,.16);
+  --danger:var(--siga-err);
+}
+
+/* Tipografía común (los campos de formulario no heredan por defecto) */
+html:root body,
+html:root :is(button,input,select,textarea){
+  font-family:var(--siga-font);
+}
+html:root body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
