@@ -1,7 +1,8 @@
 # SIGA-DSS · entorno completo con contenedores (equivalente local de AWS).
 #   cp .env.example .env
-#   docker compose up --build        ->  http://localhost:8080
+#   docker compose up --build        ->  suite: http://localhost:8080 · sitio SIGA: http://localhost:8090
 # Topología: gateway (nginx = ALB/CloudFront) + core + mapa-calor + estres-malla + PostgreSQL (= RDS)
+#            + siga-web (sitio público de SIGA, independiente de la suite)
 name: suite-unab
 
 x-django: &django
@@ -93,6 +94,14 @@ services:
     restart: unless-stopped
     ports: ["127.0.0.1:8080:8080"]
     depends_on: [core, mapa-calor, estres-malla]
+
+  # Sitio público de SIGA, independiente de la suite (no depende de ningún servicio)
+  siga-web:
+    build: { context: ., dockerfile: deploy/docker/siga-web.Dockerfile }
+    restart: unless-stopped
+    environment:
+      SIGA_SUITE_URL: ${SIGA_SUITE_URL:-http://localhost:8080/}
+    ports: ["127.0.0.1:8090:8080"]
 
 volumes:
   pgdata:

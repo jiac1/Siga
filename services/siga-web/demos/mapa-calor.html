@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mapa de Calor de Salas — Campus Central</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#F6F6F2;--surface:#fff;--surface-2:#F4F4EF;--ink:#191B16;--ink-2:#5B5E56;--ink-3:#8E9189;
+--line:rgba(25,27,22,.10);--line-2:rgba(25,27,22,.06);--brand:#1D6B55;--brand-soft:#E7F0EC;
+--sans:"Hanken Grotesk",system-ui,sans-serif;--mono:"JetBrains Mono",monospace}
+body{font-family:var(--sans);background:var(--bg);color:var(--ink);padding:0;line-height:1.4}
+.app{background:var(--surface);overflow:hidden}
+.hd{padding:20px 26px;border-bottom:1px solid var(--line-2);display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.hd .t{font-size:21px;font-weight:800;letter-spacing:-.4px;display:flex;align-items:center;gap:11px}
+.hd .t .ic{width:34px;height:34px;border-radius:9px;background:var(--brand-soft);display:grid;place-items:center}
+.hd .t .ic svg{width:18px;height:18px;stroke:var(--brand)}
+.hd .sub{font-size:13px;color:var(--ink-2);margin-top:6px;margin-left:45px}
+.hd .sub b{color:var(--ink);font-weight:600}
+.badge{display:inline-flex;align-items:center;gap:8px;font-family:var(--mono);font-size:12px;font-weight:600;color:var(--brand);background:var(--brand-soft);border:1px solid rgba(29,107,85,.18);padding:8px 14px;border-radius:99px;white-space:nowrap}
+.badge .d{width:7px;height:7px;border-radius:50%;background:var(--brand);box-shadow:0 0 0 4px rgba(29,107,85,.16)}
+.ctrl{display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding:15px 26px;background:var(--surface-2);border-bottom:1px solid var(--line-2)}
+.tabs{display:flex;gap:8px}
+.tab{font-family:var(--sans);font-size:13.5px;font-weight:600;color:var(--ink-2);background:var(--surface);border:1px solid var(--line);border-radius:99px;padding:7px 16px;cursor:pointer;transition:.16s}
+.tab:hover{border-color:var(--ink-3)}
+.tab.active{background:var(--brand);border-color:var(--brand);color:#fff}
+.scale{display:flex;align-items:center;gap:9px;margin-left:auto;font-size:11px;color:var(--ink-2);font-weight:500}
+.scalebar{width:130px;height:9px;border-radius:99px;background:linear-gradient(90deg,#e8f1ed,#bfe0cf,#f0d99a,#e6a85c,#c0603f)}
+.main{display:grid;grid-template-columns:1fr 320px;gap:0}
+@media(max-width:840px){.main{grid-template-columns:1fr}}
+.gridwrap{padding:18px 22px;overflow-x:auto;border-right:1px solid var(--line-2)}
+.heat{display:grid;gap:4px;min-width:430px}
+.hc{font-size:11.5px;font-weight:700;color:var(--ink);text-align:center;padding:5px 0}
+.tcol{font-family:var(--mono);font-size:9px;color:var(--ink-3);font-weight:600;display:flex;flex-direction:column;justify-content:center;padding-right:6px;text-align:right;line-height:1.2}
+.tcol b{color:var(--ink-2);font-size:10px}
+.cell{border-radius:6px;height:34px;display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:11px;font-weight:700;cursor:pointer;transition:transform .12s,box-shadow .12s;border:2px solid transparent}
+.cell:hover{transform:scale(1.06);box-shadow:0 4px 12px rgba(0,0,0,.16)}
+.cell.sel{border-color:var(--ink);box-shadow:0 4px 14px rgba(0,0,0,.2)}
+.panel{padding:18px 20px;display:flex;flex-direction:column;min-height:100%}
+.panel .ph{font-size:12px;font-family:var(--mono);color:var(--ink-3);text-transform:uppercase;letter-spacing:.05em;font-weight:600}
+.panel .pt{font-size:17px;font-weight:800;letter-spacing:-.3px;margin-top:4px}
+.panel .pc{font-size:12.5px;color:var(--ink-2);margin-top:3px}
+.panel .pc b{color:var(--brand);font-weight:700}
+.freelist{margin-top:14px;display:flex;flex-direction:column;gap:6px;max-height:380px;overflow-y:auto}
+.fr{display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px;background:var(--surface-2);border:1px solid var(--line-2);border-radius:9px;padding:8px 11px}
+.fr .rn{font-family:var(--mono);font-size:12px;font-weight:700;color:var(--ink)}
+.fr .rm{font-size:10.5px;color:var(--ink-3);margin-top:1px}
+.fr .cap{font-size:11px;font-weight:700;color:var(--brand);background:var(--brand-soft);padding:3px 9px;border-radius:99px;white-space:nowrap}
+.empty{color:var(--ink-3);font-size:13px;margin-top:16px;text-align:center;padding:20px}
+.ft{display:flex;align-items:center;gap:12px;padding:15px 26px;border-top:1px solid var(--line-2);background:var(--surface-2);font-size:12.5px;color:var(--ink-2)}
+.ft svg{width:18px;height:18px;stroke:var(--brand);flex-shrink:0}
+.ft b{color:var(--ink);font-weight:600}
+</style></head><body>
+<div class="app">
+  <div class="hd">
+    <div>
+      <div class="t"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.9"><rect x="3" y="3" width="7" height="7" rx="1.2"/><rect x="14" y="3" width="7" height="7" rx="1.2"/><rect x="3" y="14" width="7" height="7" rx="1.2"/><rect x="14" y="14" width="7" height="7" rx="1.2"/></svg></span>Mapa de Calor de Salas</div>
+      <div class="sub" id="sub"></div>
+    </div>
+    <span class="badge"><span class="d"></span><span id="badgeTxt"></span></span>
+  </div>
+  <div class="ctrl">
+    <div class="tabs" id="tabs"></div>
+    <div class="scale"><span>Libre</span><span class="scalebar"></span><span>Ocupada</span></div>
+  </div>
+  <div class="main">
+    <div class="gridwrap"><div class="heat" id="heat"></div></div>
+    <div class="panel" id="panel"></div>
+  </div>
+  <div class="ft">
+    <svg viewBox="0 0 24 24" fill="none" stroke-width="1.9"><path d="M9 12l2 2 4-4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="9"/></svg>
+    <span><b>Integración:</b> estas salas libres son las que el <b>Generador de Exámenes</b> usa para agendar sin choques de espacio. Haga clic en cualquier bloque para verlas.</span>
+  </div>
+</div>
+<script>
+const DATA={"campus": "Campus Central", "periodo": "202610", "days": ["Lu", "Ma", "Mi", "Ju", "Vi", "Sa"], "times": [{"m": "M01", "t": "08:30 - 09:15"}, {"m": "M02", "t": "09:25 - 10:10"}, {"m": "M03", "t": "10:20 - 11:05"}, {"m": "M04", "t": "11:15 - 12:00"}, {"m": "M05", "t": "12:10 - 12:55"}, {"m": "M06", "t": "13:05 - 13:50"}, {"m": "M07", "t": "14:00 - 14:45"}, {"m": "M08", "t": "14:55 - 15:40"}, {"m": "M09", "t": "15:50 - 16:35"}, {"m": "M10", "t": "16:45 - 17:30"}, {"m": "M11", "t": "17:40 - 18:25"}, {"m": "M12", "t": "18:35 - 19:20"}, {"m": "M13", "t": "19:30 - 20:15"}, {"m": "M14", "t": "20:25 - 21:10"}], "buildings": [{"code": "A1", "n": 23}, {"code": "A2", "n": 28}, {"code": "R11", "n": 1}], "rooms": {"A1-COM003": {"b": "A1", "room": "COM003", "cap": 24, "pct": 28, "g": "100010100010100010000100100100110110110010111110011110110010110010010000010000010000"}, "A1-COM301": {"b": "A1", "room": "COM301", "cap": 48, "pct": 32, "g": "110111110111101110101100100000110010110110110110110010100010100010100000000000000000"}, "A1-COM302": {"b": "A1", "room": "COM302", "cap": 30, "pct": 43, "g": "111010111010111110111100101010101010111110101110101110101110101110101100000000000000"}, "A1-COM303": {"b": "A1", "room": "COM303", "cap": 30, "pct": 33, "g": "100010100010101010101010101010111010110110110110111110001110010010010000000000000000"}, "A1-COM304": {"b": "A1", "room": "COM304", "cap": 30, "pct": 32, "g": "001110001110101010101000011010011110100110100110101110101110010010010000000000000000"}, "A1-COM305": {"b": "A1", "room": "COM305", "cap": 48, "pct": 25, "g": "110010110010101010101010100010110010110010110010110010100010100010000000000000000000"}, "A1-COM401": {"b": "A1", "room": "COM401", "cap": 30, "pct": 30, "g": "100010100011100011101011101011111010011110110110111110001010000010000000000000000000"}, "A1-COM402": {"b": "A1", "room": "COM402", "cap": 30, "pct": 22, "g": "100000101000101010101010101010101010001110101110101110000010000000000000000000000000"}, "A1-LAB001": {"b": "A1", "room": "LAB001", "cap": 30, "pct": 33, "g": "000010000010000010101110101110101110101110000010110010110010110010110010000000000000"}, "A1-LAB002": {"b": "A1", "room": "LAB002", "cap": 21, "pct": 3, "g": "000000000000000000000000000000000000000000000000000000000000000000000000000000000000"}, "A1-LAB005": {"b": "A1", "room": "LAB005", "cap": 20, "pct": 20, "g": "000010000010000010000010000000000000000000000000111000111000111000111000000000000000"}, "A1-SAL001": {"b": "A1", "room": "SAL001", "cap": 67, "pct": 17, "g": "101010101010111000110000110000110000100000100000100000000000001000001000000000000000"}, "A1-SAL002": {"b": "A1", "room": "SAL002", "cap": 72, "pct": 26, "g": "101010101010010110110110110010000110110110110110110110000010000000000000000000000000"}, "A1-SAL003": {"b": "A1", "room": "SAL003", "cap": 66, "pct": 25, "g": "110100110110110110110110100010000000100100110100110000110000000000000000000000000000"}, "A1-SAL004": {"b": "A1", "room": "SAL004", "cap": 32, "pct": 24, "g": "000010110110110110110110101101001001100000101000101010101010100000000000000000000000"}, "A1-SAL005": {"b": "A1", "room": "SAL005", "cap": 67, "pct": 11, "g": "010000010000110010110010000010000010000000010000010000010000000000000000000000000000"}, "A1-SAL006": {"b": "A1", "room": "SAL006", "cap": 32, "pct": 32, "g": "101010101110111110111110011110111010111000111000110000000000110010110010000000000000"}, "A1-SAL301": {"b": "A1", "room": "SAL301", "cap": 24, "pct": 8, "g": "100000101000101000001000001000000000000000000010000010000010000000000000000000000000"}, "A1-SAL302": {"b": "A1", "room": "SAL302", "cap": 24, "pct": 22, "g": "100000101000101000101000101100000100101110101110100110100110000000000000000000000000"}, "A1-SAL303": {"b": "A1", "room": "SAL303", "cap": 24, "pct": 14, "g": "011000111000100000101000101000001000101100101100000000000000000000000000000000000000"}, "A1-SAL401": {"b": "A1", "room": "SAL401", "cap": 75, "pct": 23, "g": "101110101110100100100000000010100110111110011000101010101010000000000000000000000000"}, "A1-SAL402": {"b": "A1", "room": "SAL402", "cap": 75, "pct": 29, "g": "101000101010101010111110011110011100010110111110111110001010000000000000000000000000"}, "A1-SAL405": {"b": "A1", "room": "SAL405", "cap": 75, "pct": 27, "g": "111110111110000110000110001010011010110010111110011100001100000000000000000000000000"}, "A2-AIE501": {"b": "A2", "room": "AIE501", "cap": 40, "pct": 20, "g": "100000101100101100101110001110010010011010011000011000001000000000000000000000000000"}, "A2-COM501": {"b": "A2", "room": "COM501", "cap": 28, "pct": 22, "g": "100000100000000010001010101010100010100010100010110010111010001100000100000100000100"}, "A2-FIS301": {"b": "A2", "room": "FIS301", "cap": 40, "pct": 10, "g": "000000000000000001000001000001000001000000000000000000000000000000000000000000000000"}, "A2-LAB401LICE": {"b": "A2", "room": "LAB401LICE", "cap": 30, "pct": 28, "g": "010100010100010100010100110100111100111100011100111100111100101000001000000000000000"}, "A2-LMS001": {"b": "A2", "room": "LMS001", "cap": 20, "pct": 8, "g": "001010001010001010001010000100000100000000000000000000000000000000000000000000000000"}, "A2-SAL201": {"b": "A2", "room": "SAL201", "cap": 46, "pct": 48, "g": "111110111110111110111100111100111100011100111100111100111100010000010000010000000000"}, "A2-SAL202": {"b": "A2", "room": "SAL202", "cap": 50, "pct": 33, "g": "111100111110111110111110111010111000101100101100100000101100001100000000000000000000"}, "A2-SAL203": {"b": "A2", "room": "SAL203", "cap": 36, "pct": 18, "g": "110100110100000000000000001000001000000000000000000000000000000000000000000000000000"}, "A2-SAL204": {"b": "A2", "room": "SAL204", "cap": 50, "pct": 38, "g": "111110111110111110101110111100111100111110111110110010110110000100000000000000000000"}, "A2-SAL205": {"b": "A2", "room": "SAL205", "cap": 45, "pct": 40, "g": "011100011100111110111110111100111100111000111000111100111100100000101100001100000000"}, "A2-SAL301": {"b": "A2", "room": "SAL301", "cap": 45, "pct": 42, "g": "011110011110111110111110011100011100111110111110110100110100000000100000100000000000"}, "A2-SAL302": {"b": "A2", "room": "SAL302", "cap": 50, "pct": 28, "g": "111110111110101100101100011100011100001000011000011000011100001100001000000000000000"}, "A2-SAL303": {"b": "A2", "room": "SAL303", "cap": 36, "pct": 23, "g": "100000100000100000000000001000001000000100000100010100110100110000010000000000000000"}, "A2-SAL304": {"b": "A2", "room": "SAL304", "cap": 50, "pct": 30, "g": "111110111110101100011110011110001100001110111110110100010100000000000000000000000000"}, "A2-SAL305": {"b": "A2", "room": "SAL305", "cap": 46, "pct": 37, "g": "111110111110111100111100111100111110111010111010011110011100000100000100000000000000"}, "A2-SAL306": {"b": "A2", "room": "SAL306", "cap": 49, "pct": 38, "g": "110110110110111110111110111110111110011100111100101000111000010000000000000000000000"}, "A2-SAL307": {"b": "A2", "room": "SAL307", "cap": 50, "pct": 37, "g": "111110111110111110111110101010101000011100111100101000101000101000100000100000000000"}, "A2-SAL308": {"b": "A2", "room": "SAL308", "cap": 45, "pct": 33, "g": "110100110100111100111100111110111110101100101100011100011100000000000000000000000000"}, "A2-SAL309": {"b": "A2", "room": "SAL309", "cap": 45, "pct": 33, "g": "111100111100111000111010111110111110111010111000011100011100000000000000000000000000"}, "A2-SAL401": {"b": "A2", "room": "SAL401", "cap": 45, "pct": 41, "g": "011110011100111100111100111100111100101100101100011100011110000010000000000000000000"}, "A2-SAL402": {"b": "A2", "room": "SAL402", "cap": 50, "pct": 24, "g": "001100001100111100111100101010101010111110011100000000010000010000010000000000000000"}, "A2-SAL403": {"b": "A2", "room": "SAL403", "cap": 36, "pct": 26, "g": "100000101000101000100000001000001000001010011110011100001100000000000000000000000000"}, "A2-SAL404": {"b": "A2", "room": "SAL404", "cap": 50, "pct": 22, "g": "101100101100111100111100001000001000111100111100100000100000000000000000000000000000"}, "A2-SAL405": {"b": "A2", "room": "SAL405", "cap": 46, "pct": 31, "g": "101110101110101110101110101110101100111000111000011100011100100000100000000000000000"}, "A2-SAL407": {"b": "A2", "room": "SAL407", "cap": 45, "pct": 32, "g": "111100111100110100110100001110001110111110111100011100011100000000000000000000000000"}, "A2-SAL408": {"b": "A2", "room": "SAL408", "cap": 50, "pct": 28, "g": "111100111100101100101100111100111100011100111100101000101000000000000000000000000000"}, "A2-SAL502": {"b": "A2", "room": "SAL502", "cap": 45, "pct": 28, "g": "111010111010110100110100111100111100111100111100010100010100000000000000000000000000"}, "A2-SIM504": {"b": "A2", "room": "SIM504", "cap": 30, "pct": 26, "g": "101000101010111110111110000010000000000100000100000110000110000010000010000000000000"}, "R11-LABMIN103": {"b": "R11", "room": "LABMIN103", "cap": 16, "pct": 2, "g": "000000000000000100000100000000000000000000000000000000000000000000000000000000000000"}}, "totalRooms": 52};
+const DAYNAMES={Lu:'Lunes',Ma:'Martes',Mi:'Miércoles',Ju:'Jueves',Vi:'Viernes',Sa:'Sábado'};
+const NMOD=DATA.times.length, NDAY=DATA.days.length;
+let scope='Todos', sel={m:0,d:0};
+
+document.getElementById('sub').innerHTML='<b>'+DATA.campus+'</b> · Periodo '+DATA.periodo+' · '+DATA.totalRooms+' salas · 20 módulos × 6 días';
+
+// building tabs
+const tabsEl=document.getElementById('tabs');
+const scopes=[{code:'Todos',n:DATA.totalRooms}].concat(DATA.buildings);
+scopes.forEach((b,i)=>{
+  const t=document.createElement('button'); t.className='tab'+(i===0?' active':'');
+  t.textContent=(b.code==='Todos'?'Todos los edificios':'Edificio '+b.code)+' ('+b.n+')';
+  t.onclick=()=>{scope=b.code;document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===t));pickHottest();render();};
+  tabsEl.appendChild(t);
+});
+
+function roomsInScope(){return Object.keys(DATA.rooms).filter(k=>scope==='Todos'||DATA.rooms[k].b===scope);}
+function occFrac(m,d){const rs=roomsInScope();if(!rs.length)return 0;let o=0;rs.forEach(k=>{if(DATA.rooms[k].g[m*NDAY+d]==='1')o++;});return o/rs.length;}
+function freeRooms(m,d){return roomsInScope().filter(k=>DATA.rooms[k].g[m*NDAY+d]==='0').map(k=>DATA.rooms[k]).sort((a,b)=>b.cap-a.cap);}
+function heatColor(t){ // t 0..1 occupancy
+  const stops=[[0,232,241,237],[.25,191,224,207],[.45,240,217,154],[.65,230,168,92],[1,192,96,63]];
+  for(let i=1;i<stops.length;i++){if(t<=stops[i][0]){const a=stops[i-1],b=stops[i],r=(t-a[0])/(b[0]-a[0]);
+    return 'rgb('+Math.round(a[1]+(b[1]-a[1])*r)+','+Math.round(a[2]+(b[2]-a[2])*r)+','+Math.round(a[3]+(b[3]-a[3])*r)+')';}}
+  return 'rgb(192,96,63)';}
+function pickHottest(){let best=-1;for(let m=0;m<NMOD;m++)for(let d=0;d<NDAY;d++){const f=occFrac(m,d);if(f>best){best=f;sel={m,d};}}}
+
+function render(){
+  const heat=document.getElementById('heat');
+  heat.style.gridTemplateColumns='52px repeat('+NDAY+',1fr)';
+  let h='<div class="hc"></div>';
+  DATA.days.forEach(dn=>h+='<div class="hc">'+dn+'</div>');
+  for(let m=0;m<NMOD;m++){
+    const tt=DATA.times[m];
+    h+='<div class="tcol"><b>'+tt.m+'</b><span>'+tt.t.split(' - ')[0]+'</span></div>';
+    for(let d=0;d<NDAY;d++){
+      const f=occFrac(m,d), pct=Math.round(f*100);
+      const txtcol=f>.5?'#fff':'var(--ink)';
+      h+='<div class="cell'+(sel.m===m&&sel.d===d?' sel':'')+'" data-m="'+m+'" data-d="'+d+'" style="background:'+heatColor(f)+';color:'+txtcol+'">'+pct+'%</div>';
+    }
+  }
+  heat.innerHTML=h;
+  heat.querySelectorAll('.cell').forEach(c=>c.onclick=()=>{sel={m:+c.dataset.m,d:+c.dataset.d};render();});
+  renderPanel();
+  // badge: avg occupancy in scope
+  let sum=0,n=0;for(let m=0;m<NMOD;m++)for(let d=0;d<NDAY;d++){sum+=occFrac(m,d);n++;}
+  document.getElementById('badgeTxt').textContent='Ocupación media '+Math.round(sum/n*100)+'%';
+}
+function renderPanel(){
+  const p=document.getElementById('panel');
+  const free=freeRooms(sel.m,sel.d), tt=DATA.times[sel.m], dn=DAYNAMES[DATA.days[sel.d]];
+  let h='<div class="ph">Salas libres</div>';
+  h+='<div class="pt">'+dn+' · '+tt.m+'</div>';
+  h+='<div class="pc">'+tt.t+' · <b>'+free.length+' salas libres</b>'+(scope!=='Todos'?' en '+scope:'')+'</div>';
+  if(free.length){
+    h+='<div class="freelist">';
+    free.forEach(r=>{h+='<div class="fr"><div><div class="rn">'+r.b+'-'+r.room+'</div><div class="rm">ocupación semanal '+r.pct+'%</div></div><span class="cap">'+r.cap+' cap.</span></div>';});
+    h+='</div>';
+  } else { h+='<div class="empty">Sin salas libres en este bloque.</div>'; }
+  p.innerHTML=h;
+}
+pickHottest(); render();
+function reportHeight(){var hh=Math.ceil(document.body.getBoundingClientRect().height)+2;parent.postMessage({type:"goaDemoHeight",h:hh},"*");}
+addEventListener("load",function(){reportHeight();setTimeout(reportHeight,250);setTimeout(reportHeight,800);});
+addEventListener("resize",reportHeight);
+if(window.ResizeObserver){new ResizeObserver(reportHeight).observe(document.body);}
+setTimeout(reportHeight,60);
+</script></body></html>

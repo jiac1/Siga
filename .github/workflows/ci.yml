@@ -94,6 +94,8 @@ jobs:
               "http://localhost:8080/mapa-calor/salud/",
               "http://localhost:8080/estres-malla/salud/",
               "http://localhost:8080/core/api/v1/catalogo/unab",
+              "http://localhost:8090/",           # sitio público SIGA (independiente)
+              "http://localhost:8090/config.js",
           ]
           deadline = time.time() + 90
           last_err = None
@@ -109,6 +111,8 @@ jobs:
                   assert isinstance(catalogo, list) and any(
                       u.get("sigla") == "UNAB" and len(u.get("carreras", [])) > 0 for u in catalogo
                   ), f"Catálogo UNAB inesperado: {catalogo!r}"
+                  assert "SIGA_WEB" in results["http://localhost:8090/config.js"], "config.js del sitio SIGA no generado"
+                  assert "suite-bar" not in results["http://localhost:8090/"], "el sitio SIGA no debe cargar la barra de la suite"
                   print("Todos los endpoints respondieron HTTP 200 y el catálogo UNAB fue cargado correctamente.")
                   break
               except Exception as exc:

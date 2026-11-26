@@ -1,0 +1,153 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Demanda y Proyección — FIC101</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#F6F6F2;--surface:#fff;--surface-2:#F4F4EF;--ink:#191B16;--ink-2:#5B5E56;--ink-3:#8E9189;
+--line:rgba(25,27,22,.10);--line-2:rgba(25,27,22,.06);--brand:#1D6B55;--brand-soft:#E7F0EC;--gold:#B6883A;
+--sans:"Hanken Grotesk",system-ui,sans-serif;--mono:"JetBrains Mono",monospace}
+body{font-family:var(--sans);background:var(--bg);color:var(--ink);padding:0;line-height:1.4}
+.app{background:var(--surface);overflow:hidden}
+.hd{padding:20px 26px;border-bottom:1px solid var(--line-2);display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.hd .t{font-size:21px;font-weight:800;letter-spacing:-.4px;display:flex;align-items:center;gap:11px}
+.hd .t .ic{width:34px;height:34px;border-radius:9px;background:var(--brand-soft);display:grid;place-items:center}
+.hd .t .ic svg{width:18px;height:18px;stroke:var(--brand)}
+.hd .sub{font-size:13px;color:var(--ink-2);margin-top:6px;margin-left:45px}
+.hd .sub b{color:var(--ink);font-weight:600}
+.badge{display:inline-flex;align-items:center;gap:8px;font-family:var(--mono);font-size:12px;font-weight:600;color:var(--brand);background:var(--brand-soft);border:1px solid rgba(29,107,85,.18);padding:8px 14px;border-radius:99px;white-space:nowrap}
+.badge .d{width:7px;height:7px;border-radius:50%;background:var(--brand);box-shadow:0 0 0 4px rgba(29,107,85,.16)}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);border-bottom:1px solid var(--line-2)}
+.met{padding:16px 22px;border-right:1px solid var(--line-2)}
+.met:last-child{border-right:none}
+.met .v{font-size:26px;font-weight:800;letter-spacing:-.5px;color:var(--brand)}
+.met .l{font-size:11.5px;color:var(--ink-2);margin-top:2px}
+.tabs{display:flex;gap:8px;padding:15px 26px 0}
+.tab{font-family:var(--sans);font-size:13.5px;font-weight:600;color:var(--ink-2);background:var(--surface);border:1px solid var(--line);border-radius:99px;padding:8px 16px;cursor:pointer;transition:.16s}
+.tab:hover{border-color:var(--ink-3)}.tab.active{background:var(--brand);border-color:var(--brand);color:#fff}
+.body{padding:18px 26px 8px}
+.view{display:none}.view.on{display:block}
+/* demand bars */
+.bars{display:flex;flex-direction:column;gap:11px;margin-top:4px}
+.bar{display:grid;grid-template-columns:200px 1fr;gap:14px;align-items:center}
+@media(max-width:680px){.bar{grid-template-columns:130px 1fr}}
+.bar .nm{font-size:13px;font-weight:600;text-align:right;color:var(--ink)}
+.bar .tk{height:30px;background:var(--surface-2);border-radius:7px;overflow:hidden;position:relative}
+.bar .fl{height:100%;border-radius:7px;background:linear-gradient(90deg,var(--brand),#27876b);width:0;transition:width .9s cubic-bezier(.2,.8,.2,1)}
+.bar .cnt{font-family:var(--mono);font-size:14px;font-weight:800;color:var(--brand);min-width:38px;margin-left:11px}
+.bar .pct{font-family:var(--mono);font-size:11px;color:var(--ink-3);margin-left:6px;min-width:34px}
+/* projection */
+.proj{margin-top:20px;background:var(--surface-2);border:1px solid var(--line-2);border-radius:14px;padding:20px 22px}
+.proj h4{font-size:14px;font-weight:800;display:flex;align-items:center;gap:8px}
+.proj h4 svg{width:17px;height:17px;stroke:var(--brand)}
+.proj .row{display:flex;align-items:center;gap:18px;margin-top:16px;flex-wrap:wrap}
+.proj .sliderwrap{flex:1;min-width:220px}
+.proj label{font-size:12px;color:var(--ink-2);font-weight:600;display:flex;justify-content:space-between;margin-bottom:7px}
+.proj label b{font-family:var(--mono);color:var(--brand);font-size:14px}
+input[type=range]{width:100%;accent-color:var(--brand);height:6px}
+.projout{display:flex;gap:14px}
+.po{background:var(--surface);border:1px solid var(--line);border-radius:11px;padding:12px 18px;text-align:center;min-width:96px}
+.po .v{font-size:24px;font-weight:800;color:var(--brand);line-height:1}
+.po .l{font-size:10.5px;color:var(--ink-2);margin-top:4px}
+.po.alt .v{color:var(--gold)}
+.projnote{font-size:12.5px;color:var(--ink-2);margin-top:14px;line-height:1.5}
+.projnote b{color:var(--ink)}
+/* sections */
+.secgrid{display:flex;flex-direction:column;gap:6px;margin-top:4px;max-height:420px;overflow-y:auto}
+.sec{display:grid;grid-template-columns:74px 1fr 34px 150px;gap:11px;align-items:center}
+@media(max-width:680px){.sec{grid-template-columns:64px 1fr 34px}.sec .pf{display:none}}
+.sec .nr{font-family:var(--mono);font-size:11px;font-weight:700;color:var(--ink)}
+.sec .tk{height:22px;background:var(--surface-2);border-radius:6px;overflow:hidden}
+.sec .fl{height:100%;border-radius:6px;background:linear-gradient(90deg,var(--brand),#27876b);width:0;transition:width .8s}
+.sec .scnt{font-family:var(--mono);font-size:12px;font-weight:800;color:var(--brand);min-width:28px;text-align:right}
+.sec .pf{font-size:11px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ft{display:flex;align-items:center;gap:12px;padding:15px 26px;border-top:1px solid var(--line-2);background:var(--surface-2);font-size:12.5px;color:var(--ink-2);margin-top:14px}
+.ft svg{width:18px;height:18px;stroke:var(--brand);flex-shrink:0}.ft b{color:var(--ink);font-weight:600}
+</style></head><body>
+<div class="app">
+  <div class="hd">
+    <div>
+      <div class="t"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.9"><path d="M3 3v18h18M7 14l4-4 3 3 5-6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Demanda y Proyección por Asignatura</div>
+      <div class="sub" id="sub"></div>
+    </div>
+    <span class="badge"><span class="d"></span><span id="badgeTxt"></span></span>
+  </div>
+  <div class="metrics" id="metrics"></div>
+  <div class="tabs">
+    <button class="tab active" data-v="dem">Demanda por carrera</button>
+    <button class="tab" data-v="sec">Carga por sección</button>
+  </div>
+  <div class="body">
+    <div class="view on" id="v-dem">
+      <div class="bars" id="bars"></div>
+      <div class="proj">
+        <h4><svg viewBox="0 0 24 24" fill="none" stroke-width="1.9"><path d="M12 20v-6M6 20v-10M18 20V4" stroke-linecap="round"/></svg>Proyección de secciones</h4>
+        <div class="row">
+          <div class="sliderwrap">
+            <label>Cupos por sección <b id="capVal">32</b></label>
+            <input type="range" id="capSlider" min="20" max="50" value="32">
+          </div>
+          <div class="projout">
+            <div class="po"><div class="v" id="needVal">31</div><div class="l">secciones necesarias</div></div>
+            <div class="po alt"><div class="v" id="curVal">31</div><div class="l">secciones actuales</div></div>
+          </div>
+        </div>
+        <div class="projnote" id="projNote"></div>
+      </div>
+    </div>
+    <div class="view" id="v-sec">
+      <div class="secgrid" id="secgrid"></div>
+    </div>
+  </div>
+  <div class="ft">
+    <svg viewBox="0 0 24 24" fill="none" stroke-width="1.9"><path d="M9 12l2 2 4-4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="9"/></svg>
+    <span><b>Entrada:</b> lista de alumnos inscritos (archivo de asistencia). La app consolida por carrera, normaliza códigos de programa duplicados y dimensiona cuántas secciones abrir.</span>
+  </div>
+</div>
+<script>
+const D={"asig": "FIC101", "asigName": "Introducción a la Ingeniería", "campus": "Campus Central", "periodo": "202610", "total": 971, "nSec": 31, "nCar": 6, "careers": [{"code": "FING12100", "name": "Ing. Civil Industrial", "n": 296}, {"code": "FING12210", "name": "Ing. Civil Informática", "n": 245}, {"code": "FING21500", "name": "Ing. En Computación E Informática", "n": 171}, {"code": "FING11305", "name": "Ing. Civil Eléctrica", "n": 115}, {"code": "FING29202", "name": "Ing. En Automatización Y Robótica", "n": 111}, {"code": "FING12510", "name": "Ing. Industrial", "n": 33}], "sections": [{"nrc": 11255, "prof": "Aravena Silva, Fernanda", "n": 45}, {"nrc": 11252, "prof": "Cortés Vargas, Javiera", "n": 44}, {"nrc": 11257, "prof": "Aravena Silva, Fernanda", "n": 43}, {"nrc": 11228, "prof": "Espinoza Rivas, Matías", "n": 35}, {"nrc": 11225, "prof": "Espinoza Rivas, Matías", "n": 35}, {"nrc": 11226, "prof": "Soto Gálvez, Camila", "n": 34}, {"nrc": 11265, "prof": "Carrasco Pino, Constanza", "n": 33}, {"nrc": 11251, "prof": "Castro Pérez, Rodrigo", "n": 32}, {"nrc": 11270, "prof": "Morales León, Felipe", "n": 32}, {"nrc": 11245, "prof": "Vega Cárdenas, Sebastián", "n": 32}, {"nrc": 11231, "prof": "Riquelme Cea, Ignacio", "n": 32}, {"nrc": 11232, "prof": "Tapia Reyes, Daniela", "n": 32}, {"nrc": 11267, "prof": "Riquelme Cea, Ignacio", "n": 31}, {"nrc": 11233, "prof": "Bustos Maldonado, Diego", "n": 31}, {"nrc": 11249, "prof": "Vega Cárdenas, Sebastián", "n": 31}, {"nrc": 11250, "prof": "Gallardo Méndez, Cristián", "n": 31}, {"nrc": 11271, "prof": "Espinoza Rivas, Matías", "n": 30}, {"nrc": 11240, "prof": "Fernández Lagos, Tomás", "n": 30}, {"nrc": 11244, "prof": "Rojas Fuentes, Andrea", "n": 29}, {"nrc": 11260, "prof": "Espinoza Rivas, Matías", "n": 29}, {"nrc": 11222, "prof": "Bustos Maldonado, Diego", "n": 29}, {"nrc": 11246, "prof": "Castro Pérez, Rodrigo", "n": 29}, {"nrc": 11262, "prof": "Riquelme Cea, Ignacio", "n": 29}, {"nrc": 11272, "prof": "Cortés Vargas, Javiera", "n": 29}, {"nrc": 11236, "prof": "Bustos Maldonado, Diego", "n": 28}, {"nrc": 11237, "prof": "Núñez Bravo, Valentina", "n": 28}, {"nrc": 11238, "prof": "Tapia Reyes, Daniela", "n": 28}, {"nrc": 11261, "prof": "Cortés Vargas, Javiera", "n": 28}, {"nrc": 11266, "prof": "Espinoza Rivas, Matías", "n": 28}, {"nrc": 11241, "prof": "Espinoza Rivas, Matías", "n": 27}, {"nrc": 14446, "prof": "Sepúlveda Ortiz, Paula", "n": 17}]};
+document.getElementById('sub').innerHTML='<b>'+D.asig+' · '+D.asigName+'</b> · '+D.campus+' · Periodo '+D.periodo;
+document.getElementById('badgeTxt').textContent=D.total+' alumnos consolidados';
+const maxc=Math.max(...D.careers.map(c=>c.n));
+document.getElementById('metrics').innerHTML=
+ '<div class="met"><div class="v">'+D.total+'</div><div class="l">alumnos inscritos</div></div>'+
+ '<div class="met"><div class="v">'+D.nCar+'</div><div class="l">carreras distintas</div></div>'+
+ '<div class="met"><div class="v">'+D.nSec+'</div><div class="l">secciones (NRC)</div></div>'+
+ '<div class="met"><div class="v">'+(D.total/D.nSec).toFixed(0)+'</div><div class="l">alumnos por sección (prom.)</div></div>';
+// bars
+document.getElementById('bars').innerHTML=D.careers.map(c=>
+ '<div class="bar"><div class="nm">'+c.name+'</div><div style="display:flex;align-items:center"><div class="tk" style="flex:1"><div class="fl" data-w="'+(c.n/maxc*100)+'"></div></div><span class="cnt">'+c.n+'</span><span class="pct">'+(c.n/D.total*100).toFixed(0)+'%</span></div></div>'
+).join('');
+setTimeout(()=>document.querySelectorAll('#bars .fl').forEach((f,i)=>setTimeout(()=>f.style.width=f.dataset.w+'%',i*90)),120);
+// sections
+const maxs=Math.max(...D.sections.map(s=>s.n));
+document.getElementById('secgrid').innerHTML=D.sections.map(s=>
+ '<div class="sec"><div class="nr">NRC '+s.nrc+'</div><div class="tk"><div class="fl" data-w="'+(s.n/maxs*100)+'"></div></div><div class="scnt">'+s.n+'</div><div class="pf">'+s.prof+'</div></div>'
+).join('');
+// tabs
+document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
+  document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===t));
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('on'));
+  document.getElementById('v-'+t.dataset.v).classList.add('on');
+  if(t.dataset.v==='sec') setTimeout(()=>document.querySelectorAll('#secgrid .fl').forEach((f,i)=>setTimeout(()=>f.style.width=f.dataset.w+'%',i*22)),60);
+});
+// projection
+const slider=document.getElementById('capSlider');
+function proj(){
+  const cap=+slider.value; document.getElementById('capVal').textContent=cap;
+  const need=Math.ceil(D.total/cap); document.getElementById('needVal').textContent=need;
+  const diff=need-D.nSec;
+  let msg='Con <b>'+cap+' cupos</b> por sección se necesitarían <b>'+need+' secciones</b> para los '+D.total+' alumnos. ';
+  if(diff>0) msg+='Eso es <b>'+diff+' más</b> que las '+D.nSec+' actuales.';
+  else if(diff<0) msg+='Eso es <b>'+Math.abs(diff)+' menos</b> que las '+D.nSec+' actuales — capacidad de sobra.';
+  else msg+='Coincide con las '+D.nSec+' secciones actuales.';
+  document.getElementById('projNote').innerHTML=msg;
+}
+slider.oninput=proj; proj();
+function reportHeight(){var hh=Math.ceil(document.body.getBoundingClientRect().height)+2;parent.postMessage({type:"goaDemoHeight",h:hh},"*");}
+addEventListener("load",function(){reportHeight();setTimeout(reportHeight,250);setTimeout(reportHeight,800);});
+addEventListener("resize",reportHeight);
+if(window.ResizeObserver){new ResizeObserver(reportHeight).observe(document.body);}
+setTimeout(reportHeight,60);
+</script></body></html>

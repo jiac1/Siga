@@ -75,6 +75,13 @@ def test_modulos_publicos_para_anonimos(client, suite):
     assert len(datos) == Modulo.objects.count()
 
 
+def test_sitio_siga_no_es_modulo_de_la_suite(client, suite):
+    """La presentación de SIGA es un sitio público aparte (services/siga-web), no una app con licencia."""
+    slugs = {m["slug"] for m in client.get("/core/api/v1/modulos").json()}
+    assert "siga" not in slugs
+    assert slugs == {"malla", "convalidacion", "horarios", "mapa-calor", "estres-malla"}
+
+
 def test_login_html_redirige_solo_a_destinos_internos(client, suite, crear_usuario):
     crear_usuario()
     malicioso = "https://malicioso.example/robar"

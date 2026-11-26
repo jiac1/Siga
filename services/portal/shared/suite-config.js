@@ -13,6 +13,8 @@ window.SUITE_CONFIG = Object.assign({
   coreApi: "/core/api/v1",
   loginUrl: "/core/ingresar/",
   logoutUrl: "/core/salir/",
+  // Sitio público de SIGA (independiente de la suite).
+  sitioSiga: "http://localhost:8090/",
   // Módulos con backend propio. Detrás del gateway viven bajo el mismo dominio;
   // en modo independiente (cada app en su puerto) se usan estas URLs.
   modulos: {

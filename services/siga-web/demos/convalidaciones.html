@@ -1,0 +1,130 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sistema de Convalidaciones</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#F6F6F2;--surface:#fff;--surface-2:#F4F4EF;--ink:#191B16;--ink-2:#5B5E56;--ink-3:#8E9189;
+--line:rgba(25,27,22,.10);--line-2:rgba(25,27,22,.06);--brand:#1D6B55;--brand-soft:#E7F0EC;--red:#B23B32;--redsoft:#f6e6e4;
+--sans:"Hanken Grotesk",system-ui,sans-serif;--mono:"JetBrains Mono",monospace}
+body{font-family:var(--sans);background:var(--bg);color:var(--ink);padding:0;line-height:1.4}
+.app{background:var(--surface);overflow:hidden}
+.hd{padding:20px 26px;border-bottom:1px solid var(--line-2);display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.hd .t{font-size:21px;font-weight:800;letter-spacing:-.4px;display:flex;align-items:center;gap:11px}
+.hd .t .ic{width:34px;height:34px;border-radius:9px;background:var(--brand-soft);display:grid;place-items:center}
+.hd .t .ic svg{width:18px;height:18px;stroke:var(--brand)}
+.hd .sub{font-size:13px;color:var(--ink-2);margin-top:6px;margin-left:45px}
+.hd .sub b{color:var(--ink);font-weight:600}
+.badge{display:inline-flex;align-items:center;gap:8px;font-family:var(--mono);font-size:12px;font-weight:600;color:var(--brand);background:var(--brand-soft);border:1px solid rgba(29,107,85,.18);padding:8px 14px;border-radius:99px;white-space:nowrap}
+.badge .d{width:7px;height:7px;border-radius:50%;background:var(--brand);box-shadow:0 0 0 4px rgba(29,107,85,.16)}
+.body{padding:22px 26px}
+.searchrow{display:flex;gap:10px}
+.searchbox{flex:1;display:flex;align-items:center;gap:10px;background:var(--surface);border:1.5px solid var(--line);border-radius:11px;padding:12px 16px;transition:border-color .15s}
+.searchbox:focus-within{border-color:var(--brand)}
+.searchbox svg{width:17px;height:17px;stroke:var(--ink-3);flex-shrink:0}
+.searchbox input{border:none;outline:none;background:none;font-family:var(--mono);font-size:15px;font-weight:600;color:var(--ink);width:100%;text-transform:uppercase}
+.searchbox input::placeholder{color:var(--ink-3);font-weight:500;text-transform:none}
+.btn{font-family:var(--sans);font-size:14px;font-weight:700;color:#fff;background:var(--brand);border:none;border-radius:11px;padding:0 26px;cursor:pointer;transition:.18s}
+.btn:hover{background:#17604c}
+.chips{display:flex;align-items:center;gap:8px;margin-top:13px;flex-wrap:wrap}
+.chips .lbl{font-size:12px;color:var(--ink-3)}
+.chip{font-family:var(--mono);font-size:11.5px;font-weight:600;color:var(--brand);background:var(--brand-soft);border:1px solid rgba(29,107,85,.16);border-radius:99px;padding:5px 12px;cursor:pointer;transition:.15s}
+.chip:hover{background:#d7e8e0}
+.result{margin-top:20px}
+.status{display:flex;align-items:center;gap:9px;font-size:14px;font-weight:700}
+.status svg{width:19px;height:19px}
+.status.ok{color:var(--brand)}.status.ok svg{stroke:var(--brand)}
+.status.no{color:var(--red)}.status.no svg{stroke:var(--red)}
+.equiv{display:grid;grid-template-columns:1fr auto 1fr;gap:16px;align-items:stretch;margin-top:16px}
+@media(max-width:680px){.equiv{grid-template-columns:1fr;gap:10px}.arrow{transform:rotate(90deg);justify-self:center}}
+.card{border-radius:13px;padding:16px 18px;border:1px solid var(--line)}
+.card.src{background:var(--surface-2)}
+.card.dst{background:var(--brand-soft);border-color:rgba(29,107,85,.18)}
+.card .ct{font-family:var(--mono);font-size:10px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-3)}
+.card.dst .ct{color:var(--brand)}
+.card .nm{font-size:16px;font-weight:800;letter-spacing:-.3px;margin-top:7px}
+.card .meta{font-size:12px;color:var(--ink-2);margin-top:4px}
+.card .code{font-family:var(--mono);font-size:12px;font-weight:700;color:var(--ink);margin-top:11px}
+.card.dst .code{color:var(--brand)}
+.arrow{display:flex;align-items:center;justify-content:center;color:var(--brand)}
+.arrow svg{width:26px;height:26px;stroke:var(--brand)}
+.foot-r{display:flex;justify-content:space-between;align-items:center;margin-top:16px;padding-top:14px;border-top:1px dashed var(--line);font-size:13px;color:var(--ink-2);flex-wrap:wrap;gap:8px}
+.foot-r b{font-weight:700}
+.foot-r .ok{color:var(--brand)}.foot-r .no{color:var(--red)}
+.crit{font-size:12.5px;color:var(--ink-2);margin-top:10px;font-style:italic}
+.norec{margin-top:16px;background:var(--redsoft);border:1px solid rgba(178,59,50,.2);border-radius:12px;padding:16px 18px;font-size:13.5px;color:var(--ink-2)}
+.norec b{color:var(--red)}
+.ft{display:flex;align-items:center;gap:12px;padding:15px 26px;border-top:1px solid var(--line-2);background:var(--surface-2);font-size:12.5px;color:var(--ink-2)}
+.ft svg{width:18px;height:18px;stroke:var(--brand);flex-shrink:0}.ft b{color:var(--ink);font-weight:600}
+</style></head><body>
+<div class="app">
+  <div class="hd">
+    <div>
+      <div class="t"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.9"><path d="M4 8h13l-3-3M20 16H7l3 3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Sistema de Convalidaciones</div>
+      <div class="sub">Busca por <b>código de asignatura de origen</b> en el historial de equivalencias.</div>
+    </div>
+    <span class="badge"><span class="d"></span><span id="badgeTxt"></span></span>
+  </div>
+  <div class="body">
+    <div class="searchrow">
+      <div class="searchbox"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4" stroke-linecap="round"/></svg>
+        <input id="inp" placeholder="Ingrese el código (ej. FITA0058)" autocomplete="off"></div>
+      <button class="btn" id="btn">Buscar</button>
+    </div>
+    <div class="chips" id="chips"><span class="lbl">Pruebe con:</span></div>
+    <div class="result" id="result"></div>
+  </div>
+  <div class="ft">
+    <svg viewBox="0 0 24 24" fill="none" stroke-width="1.9"><path d="M9 12l2 2 4-4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="9"/></svg>
+    <span><b>Entrada:</b> código de la asignatura de origen + base de convalidaciones históricas. <b>Salida:</b> equivalencia institucional, estado y criterio — reutilizando decisiones ya aprobadas.</span>
+  </div>
+</div>
+<script>
+const DB=[{"code": "FITA0058", "o": {"nm": "Introducción al Cálculo", "uni": "Universidad San Sebastián", "car": "Ingeniería Industrial"}, "d": {"nm": "Fundamentos de Matemática", "code": "MAT015", "car": "Ingeniería Industrial"}, "estado": "Aprobada", "nota": "4,9", "crit": "Equivalencia por contenidos y horas (≥80%)"}, {"code": "MAT1610", "o": {"nm": "Cálculo I", "uni": "Pontificia U. Católica", "car": "Ingeniería"}, "d": {"nm": "Cálculo Diferencial", "code": "MAT050", "car": "Plan común Ingeniería"}, "estado": "Aprobada", "nota": "5,2", "crit": "Equivalencia directa de programa"}, {"code": "INF1000", "o": {"nm": "Introducción a la Programación", "uni": "Universidad de Chile", "car": "Ing. en Computación"}, "d": {"nm": "Introducción a la Programación", "code": "CINF101", "car": "Ingeniería Civil Informática"}, "estado": "Aprobada", "nota": "6,0", "crit": "Equivalencia por competencias"}, {"code": "QUI010", "o": {"nm": "Química General", "uni": "U. Técnica Federico Santa María", "car": "Ingeniería Civil"}, "d": {"nm": "Química", "code": "QUIM110", "car": "Plan común Ingeniería"}, "estado": "Aprobada", "nota": "5,5", "crit": "Equivalencia por contenidos"}, {"code": "FIS1102", "o": {"nm": "Física General", "uni": "U. de Santiago", "car": "Ingeniería"}, "d": {"nm": "Mecánica", "code": "MAT218", "car": "Plan común Ingeniería"}, "estado": "Aprobada", "nota": "4,5", "crit": "Equivalencia parcial homologada"}, {"code": "EYP1000", "o": {"nm": "Estadística", "uni": "Pontificia U. Católica", "car": "Ingeniería"}, "d": {"nm": "Probabilidad y Estadística", "code": "MAT070", "car": "Plan común Ingeniería"}, "estado": "Aprobada", "nota": "5,8", "crit": "Equivalencia directa de programa"}, {"code": "ICG101", "o": {"nm": "Introducción a la Ingeniería", "uni": "Universidad (otra sede)", "car": "Ingeniería Civil Industrial"}, "d": {"nm": "Introducción a la Ingeniería", "code": "FIC101", "car": "Plan común Ingeniería"}, "estado": "Aprobada", "nota": "6,3", "crit": "Equivalencia interna entre sedes"}, {"code": "ECO101", "o": {"nm": "Economía", "uni": "U. Diego Portales", "car": "Ingeniería Comercial"}, "d": null, "estado": "Rechazada", "nota": "—", "crit": "Contenidos insuficientes para la asignatura destino"}, {"code": "DER100", "o": {"nm": "Introducción al Derecho", "uni": "U. de los Andes", "car": "Derecho"}, "d": null, "estado": "Rechazada", "nota": "—", "crit": "Sin asignatura equivalente en el plan de Ingeniería"}];
+const SUG=["FITA0058", "MAT1610", "INF1000", "ECO101"];
+const MAP={}; DB.forEach(r=>MAP[r.code]=r);
+document.getElementById('badgeTxt').textContent=DB.length+' convalidaciones registradas';
+const chips=document.getElementById('chips');
+SUG.forEach(c=>{const b=document.createElement('span');b.className='chip';b.textContent=c;b.onclick=()=>{inp.value=c;search();};chips.appendChild(b);});
+const inp=document.getElementById('inp'), res=document.getElementById('result');
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+function search(){
+  const code=(inp.value||'').trim().toUpperCase(); inp.value=code;
+  if(!code){res.innerHTML='';return;}
+  const r=MAP[code];
+  if(!r){
+    res.innerHTML='<div class="status no"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M15 9l-6 6M9 9l6 6" stroke-linecap="round"/></svg>Sin convalidación previa registrada</div>'+
+    '<div class="norec">El código <b>'+esc(code)+'</b> no está en la base de convalidaciones. Debe evaluarse con el programa de estudio de la asignatura de origen.</div>';
+    report();return;
+  }
+  if(r.estado==='Aprobada'){
+    res.innerHTML='<div class="status ok"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.5 2.5 4.5-5" stroke-linecap="round" stroke-linejoin="round"/></svg>Se encontró 1 registro aprobado.</div>'+
+    '<div class="equiv">'+
+      '<div class="card src"><div class="ct">Asignatura de origen</div><div class="nm">'+esc(r.o.nm)+'</div><div class="meta">'+esc(r.o.uni)+' · '+esc(r.o.car)+'</div><div class="code">'+esc(r.code)+'</div></div>'+
+      '<div class="arrow"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M4 8h13l-3-3M20 16H7l3 3" stroke-linecap="round" stroke-linejoin="round"/></svg></div>'+
+      '<div class="card dst"><div class="ct">Equivale en la universidad</div><div class="nm">'+esc(r.d.nm)+'</div><div class="meta">Universidad · '+esc(r.d.car)+'</div><div class="code">'+esc(r.d.code)+'</div></div>'+
+    '</div>'+
+    '<div class="crit">Criterio: '+esc(r.crit)+'</div>'+
+    '<div class="foot-r"><span>Estado: <b class="ok">Aprobada</b></span><span>Nota <b>'+esc(r.nota)+'</b></span></div>';
+  } else {
+    res.innerHTML='<div class="status no"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M15 9l-6 6M9 9l6 6" stroke-linecap="round"/></svg>Registro encontrado: convalidación rechazada.</div>'+
+    '<div class="equiv">'+
+      '<div class="card src"><div class="ct">Asignatura de origen</div><div class="nm">'+esc(r.o.nm)+'</div><div class="meta">'+esc(r.o.uni)+' · '+esc(r.o.car)+'</div><div class="code">'+esc(r.code)+'</div></div>'+
+      '<div class="arrow" style="color:var(--red)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18" stroke-linecap="round"/></svg></div>'+
+      '<div class="card src" style="opacity:.7"><div class="ct">Sin equivalencia</div><div class="nm" style="color:var(--red)">No homologada</div><div class="meta">No existe asignatura destino</div></div>'+
+    '</div>'+
+    '<div class="crit">Criterio: '+esc(r.crit)+'</div>'+
+    '<div class="foot-r"><span>Estado: <b class="no">Rechazada</b></span></div>';
+  }
+  report();
+}
+document.getElementById('btn').onclick=search;
+inp.addEventListener('keydown',e=>{if(e.key==='Enter')search();});
+inp.value='FITA0058'; search();
+function report(){var hh=Math.ceil(document.body.getBoundingClientRect().height)+2;parent.postMessage({type:"goaDemoHeight",h:hh},"*");}
+addEventListener("load",function(){report();setTimeout(report,250);setTimeout(report,800);});
+addEventListener("resize",report);
+if(window.ResizeObserver){new ResizeObserver(report).observe(document.body);}
+setTimeout(report,60);
+</script></body></html>

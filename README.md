@@ -1,6 +1,6 @@
 # SIGA-DSS
 
-Plataforma web unificada (Sistema de Soporte a la Decisión Curricular y Logística, Facultad de Ingeniería, Universidad Andrés Bello, sede Santiago): Malla curricular DAG, Convalidación de asignaturas con IA, Generador de horarios (UCTP), Mapa de calor de salas, Estrés de malla (*MallaIQ*) y SIGA. Cada módulo funciona por sí solo o como suite, con inicio de sesión único y licencias por módulo.
+Plataforma web unificada (Sistema de Soporte a la Decisión Curricular y Logística, Facultad de Ingeniería, Universidad Andrés Bello, sede Santiago): Malla curricular DAG, Convalidación de asignaturas con IA, Generador de horarios (UCTP), Mapa de calor de salas, y Estrés de malla (*MallaIQ*). Cada módulo funciona por sí solo o como suite, con inicio de sesión único y licencias por módulo. La presentación pública del producto (sitio SIGA) es un servicio aparte, independiente de la suite.
 
 ---
 
@@ -12,7 +12,8 @@ python -m venv .venv
 pip install -r requirements-dev.txt
 cp .env.example .env
 python scripts/dev/suite.py preparar   # migraciones, datos demo y catálogo
-python scripts/dev/suite.py iniciar    # http://localhost:8080
+python scripts/dev/suite.py iniciar    # suite: http://localhost:8080 · sitio SIGA: http://localhost:8090
+python scripts/dev/suite.py sitio      # solo el sitio público de SIGA
 ```
 
 En Windows también: doble clic en `iniciar-suite.bat`. Usuarios de prueba en `.env.example`.
@@ -28,14 +29,15 @@ cp .env.example .env
 docker compose up --build
 ```
 
-El portal unificado y todos los módulos quedan disponibles en `http://localhost:8080`. Si se omite `cp .env.example .env`, `docker-compose.yml` usa claves de desarrollo local por defecto para levantar el entorno sin bloqueos.
+El portal unificado y todos los módulos quedan disponibles en `http://localhost:8080`; el sitio público de SIGA, en `http://localhost:8090`. Si se omite `cp .env.example .env`, `docker-compose.yml` usa claves de desarrollo local por defecto para levantar el entorno sin bloqueos.
 
 ---
 
 ## Estructura
 
 ```text
-services/portal        front-ends estáticos (portal, Malla DAG, Horarios UCTP, Convalidación, SIGA)
+services/portal        front-ends estáticos de la suite (portal, Malla DAG, Horarios UCTP, Convalidación)
+services/siga-web      sitio público de SIGA (presentación del producto y demos), independiente de la suite
 services/core          Django 5.2 + DRF: identidad, licencias, catálogo, convalidaciones IA, motor UCTP
 services/mapa-calor    Django sin estado (analítica espacial Banner/Syaproa)
 services/estres-malla  Django multi-institución (MallaIQ + Curricular Analytics DAG b/d/c)

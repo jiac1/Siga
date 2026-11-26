@@ -72,16 +72,6 @@ MODULOS = [
         descripcion="Detecta cuellos de botella de la malla según tasas de reprobación por asignatura.",
         roles_permitidos="superadmin,admin_institucion,staff,docente",
     ),
-    dict(
-        slug="siga",
-        nombre="SIGA · visión de producto",
-        icono="S",
-        color="#8794a6",
-        orden=60,
-        ruta="/apps/siga/index.html",
-        descripcion="Presentación del sistema integrado de gestión académica (demostración con datos de ejemplo).",
-        roles_permitidos="superadmin,admin_institucion,staff,docente,estudiante",
-    ),
 ]
 
 

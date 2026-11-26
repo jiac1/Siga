@@ -8,10 +8,14 @@ Replica en una sola máquina la topología de AWS: un único dominio
     /estres-malla/*  -> Estrés de Malla        (127.0.0.1:8003)
     /*               -> portal estático        (services/portal)
 
+El sitio público de SIGA (services/siga-web) es independiente de la suite y se
+sirve aparte en http://localhost:8090.
+
 Uso:
     python scripts/dev/suite.py preparar        migra BD, carga catálogo y datos demo
-    python scripts/dev/suite.py iniciar         levanta la Suite completa (modo suite)
+    python scripts/dev/suite.py iniciar         levanta la Suite completa (modo suite) + sitio SIGA
     python scripts/dev/suite.py independiente   cada app por separado, como el prototipo
+    python scripts/dev/suite.py sitio           solo el sitio público de SIGA
 
 Requiere haber instalado las dependencias:  pip install -r requirements-dev.txt
 """
@@ -34,6 +38,7 @@ RAIZ = Path(__file__).resolve().parents[2]
 SERVICIOS = RAIZ / "services"
 PY = sys.executable
 PUERTO_GATEWAY = int(os.environ.get("SUITE_PUERTO", "8080"))
+PUERTO_SITIO = int(os.environ.get("SIGA_WEB_PUERTO", "8090"))
 
 # Secreto SOLO para desarrollo local; en AWS viene de Secrets Manager.
 SECRETO_DEV = "dev-local-suite-unab-sso-0123456789abcdef"
@@ -168,8 +173,33 @@ def _esperar_y_cerrar(procesos, servidor=None):
     return cerrar
 
 
+def _lanzar_sitio(procesos: list) -> str:
+    """Sirve el sitio público de SIGA (estático, sin backend) y devuelve su URL."""
+    _lanzar(
+        procesos,
+        "siga-web",
+        [PY, "-m", "http.server", str(PUERTO_SITIO), "--bind", "127.0.0.1", "--directory", str(SERVICIOS / "siga-web")],
+        RAIZ,
+        dict(os.environ),
+    )
+    return f"http://localhost:{PUERTO_SITIO}/"
+
+
+def sitio(args):
+    procesos = []
+    url = _lanzar_sitio(procesos)
+    _esperar_y_cerrar(procesos)
+    print(f"\nSitio SIGA disponible en {url}   (Ctrl+C para detener)\n")
+    if not args.sin_navegador:
+        time.sleep(1)
+        webbrowser.open(url)
+    for p in procesos:
+        p.wait()
+
+
 def iniciar(args):
     procesos = []
+    url_sitio = _lanzar_sitio(procesos)
     for prefijo, (servicio, puerto) in RUTAS.items():
         _lanzar(
             procesos,
@@ -182,7 +212,7 @@ def iniciar(args):
     servidor = http.server.ThreadingHTTPServer(("127.0.0.1", PUERTO_GATEWAY), handler)
     cerrar = _esperar_y_cerrar(procesos, servidor)
     url = f"http://localhost:{PUERTO_GATEWAY}/"
-    print(f"\nSIGA-DSS disponible en {url}   (Ctrl+C para detener)\n")
+    print(f"\nSIGA-DSS disponible en {url} · sitio SIGA en {url_sitio}   (Ctrl+C para detener)\n")
     if not args.sin_navegador:
         time.sleep(2)
         webbrowser.open(url)
@@ -229,7 +259,7 @@ def main():
     ap = argparse.ArgumentParser(description="SIGA-DSS · entorno de desarrollo local")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("preparar").set_defaults(fn=preparar)
-    for nombre, fn in (("iniciar", iniciar), ("independiente", independiente)):
+    for nombre, fn in (("iniciar", iniciar), ("independiente", independiente), ("sitio", sitio)):
         p = sub.add_parser(nombre)
         p.add_argument("--sin-navegador", action="store_true")
         p.set_defaults(fn=fn)

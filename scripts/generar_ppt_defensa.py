@@ -27,7 +27,7 @@ SLIDE_H = Inches(7.5)
 FONT_SANS = "Segoe UI"
 FONT_MONO = "Consolas"
 
-# Paleta editorial SIGA (`services/portal/apps/siga/index.html`)
+# Paleta editorial SIGA (`services/siga-web/index.html`)
 BRAND = RGBColor(29, 107, 85)
 BRAND_2 = RGBColor(35, 128, 95)
 BRAND_DARK = RGBColor(21, 78, 62)

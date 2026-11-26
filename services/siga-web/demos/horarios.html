@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Generador de Horarios — FING12210 · 5° Semestre</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  :root{
+    --bg:#F6F6F2;--surface:#fff;--surface-2:#F4F4EF;--ink:#191B16;--ink-2:#5B5E56;--ink-3:#8E9189;
+    --line:rgba(25,27,22,.10);--line-2:rgba(25,27,22,.06);--brand:#1D6B55;--brand-soft:#E7F0EC;
+    --c-CINF101:#1D6B55;--c-CINF102:#2F6F9E;--c-MAT316:#B6883A;--c-PTEC102:#7A5AA0;--c-FIC105:#C0603F;
+    --sans:"Hanken Grotesk",system-ui,sans-serif;--mono:"JetBrains Mono",monospace;
+  }
+  body{font-family:var(--sans);background:var(--bg);color:var(--ink);padding:0;line-height:1.4}
+  .app{max-width:none;margin:0;background:var(--surface);border:none;border-radius:0;overflow:hidden;box-shadow:none}
+  /* header */
+  .hd{padding:22px 26px;border-bottom:1px solid var(--line-2);display:flex;align-items:flex-start;justify-content:space-between;gap:18px;flex-wrap:wrap}
+  .hd .t{font-size:21px;font-weight:800;letter-spacing:-.4px;display:flex;align-items:center;gap:11px}
+  .hd .t .ic{width:34px;height:34px;border-radius:9px;background:var(--brand-soft);display:grid;place-items:center}
+  .hd .t .ic svg{width:19px;height:19px;stroke:var(--brand)}
+  .hd .sub{font-size:13px;color:var(--ink-2);margin-top:6px;margin-left:45px}
+  .hd .sub b{color:var(--ink);font-weight:600}
+  .badge{display:inline-flex;align-items:center;gap:8px;font-family:var(--mono);font-size:12px;font-weight:600;color:var(--brand);background:var(--brand-soft);border:1px solid rgba(29,107,85,.18);padding:8px 14px;border-radius:99px;white-space:nowrap}
+  .badge .d{width:7px;height:7px;border-radius:50%;background:var(--brand);box-shadow:0 0 0 4px rgba(29,107,85,.16)}
+  /* controls */
+  .ctrl{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap;padding:18px 26px;background:var(--surface-2);border-bottom:1px solid var(--line-2)}
+  .fld{display:flex;flex-direction:column;gap:6px}
+  .fld label{font-family:var(--mono);font-size:10px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-3)}
+  .fld select{appearance:none;font-family:var(--sans);font-size:14px;font-weight:600;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:10px 38px 10px 14px;cursor:pointer;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='none' stroke='%235B5E56' stroke-width='2'%3E%3Cpath d='M3 5l4 4 4-4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 13px center;min-width:210px}
+  .gen{font-family:var(--sans);font-size:14px;font-weight:700;color:#fff;background:var(--brand);border:none;border-radius:9px;padding:11px 22px;cursor:pointer;display:inline-flex;align-items:center;gap:9px;transition:.2s}
+  .gen:hover{background:#17604c;transform:translateY(-1px)}
+  .gen svg{width:16px;height:16px;stroke:#fff}
+  .gen.busy{opacity:.7;pointer-events:none}
+  /* options tabs */
+  .opts{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:16px 26px 0}
+  .opts .lbl{font-size:13px;color:var(--ink-2);font-weight:500;margin-right:2px}
+  .tab{font-family:var(--sans);font-size:13.5px;font-weight:600;color:var(--ink-2);background:var(--surface);border:1px solid var(--line);border-radius:99px;padding:8px 16px;cursor:pointer;transition:.18s}
+  .tab:hover{border-color:var(--ink-3)}
+  .tab.active{background:var(--brand);border-color:var(--brand);color:#fff}
+  /* legend */
+  .leg{display:flex;flex-wrap:wrap;gap:8px;padding:16px 26px 6px}
+  .lg{display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:600;color:var(--ink-2);background:var(--surface-2);border:1px solid var(--line-2);border-radius:99px;padding:5px 12px;cursor:pointer;transition:.18s;user-select:none}
+  .lg i{width:11px;height:11px;border-radius:3px;display:block}
+  .lg.off{opacity:.4}
+  /* calendar */
+  .calwrap{padding:8px 26px 22px;overflow-x:auto}
+  .cal{display:grid;gap:5px;min-width:760px;margin-top:10px}
+  .ch{font-size:12px;font-weight:700;color:var(--ink);text-align:center;padding:6px 0}
+  .tcol{font-family:var(--mono);font-size:9.5px;color:var(--ink-3);font-weight:600;text-align:right;padding-right:8px;display:flex;flex-direction:column;justify-content:center;line-height:1.25}
+  .tcol b{color:var(--ink-2);font-weight:700;font-size:10px}
+  .slot{background:var(--surface-2);border-radius:7px;border:1px solid var(--line-2)}
+  .ev{border-radius:8px;padding:7px 9px;color:#fff;position:relative;overflow:hidden;display:flex;flex-direction:column;gap:2px;box-shadow:0 2px 6px rgba(0,0,0,.12);transition:opacity .25s,transform .15s;cursor:default}
+  .ev:hover{transform:translateY(-1px)}
+  .ev.dim{opacity:.14;filter:grayscale(.3)}
+  .ev .code{font-weight:800;font-size:13px;letter-spacing:-.2px;line-height:1}
+  .ev .tp{position:absolute;top:7px;right:8px;font-family:var(--mono);font-size:8px;font-weight:700;background:rgba(255,255,255,.22);padding:2px 6px;border-radius:99px;letter-spacing:.03em}
+  .ev .nrc{font-family:var(--mono);font-size:9px;opacity:.92;margin-top:1px}
+  .ev .pr{font-size:10.5px;opacity:.95;margin-top:auto;font-weight:500}
+  .ev .cap{font-family:var(--mono);font-size:8.5px;opacity:.8;margin-top:1px}
+  .ev.enter{animation:pop .42s cubic-bezier(.2,.8,.2,1) backwards}
+  @keyframes pop{from{opacity:0;transform:translateY(8px) scale(.97)}to{opacity:1;transform:none}}
+  /* footer */
+  .ft{display:flex;align-items:center;gap:12px;padding:16px 26px;border-top:1px solid var(--line-2);background:var(--surface-2);font-size:13px;color:var(--ink-2)}
+  .ft svg{width:18px;height:18px;stroke:var(--brand);flex-shrink:0}
+  .ft b{color:var(--ink);font-weight:600}
+  .ft .mono{font-family:var(--mono);font-size:12px}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="hd">
+    <div>
+      <div class="t"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.9"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4" stroke-linecap="round"/></svg></span>Generador de Horarios</div>
+      <div class="sub" id="sub"></div>
+    </div>
+    <span class="badge"><span class="d"></span><span id="badgeTxt">0 horarios factibles</span></span>
+  </div>
+
+  <div class="ctrl">
+    <div class="fld"><label>Carrera</label>
+      <select id="selCarrera"><option>Ingeniería Civil en Informática</option></select></div>
+    <div class="fld"><label>Semestre</label>
+      <select id="selSem"><option>5° Semestre</option></select></div>
+    <button class="gen" id="genBtn"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M21 12a9 9 0 11-3-6.7M21 4v5h-5" stroke-linecap="round" stroke-linejoin="round"/></svg>Generar horarios</button>
+  </div>
+
+  <div class="opts" id="opts"><span class="lbl">Horarios sin tope:</span></div>
+  <div class="leg" id="leg"></div>
+
+  <div class="calwrap"><div class="cal" id="cal"></div></div>
+
+  <div class="ft">
+    <svg viewBox="0 0 24 24" fill="none" stroke-width="1.9"><path d="M9 12l2 2 4-4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="9"/></svg>
+    <span><b>Entrada:</b> programación semestral de la facultad — <span class="mono" id="offerTxt"></span>. La app combina las secciones y entrega solo los horarios <b>sin topes</b>.</span>
+  </div>
+</div>
+
+<script>
+const DATA = {"carrera": "Ingeniería Civil en Informática", "plan": "FING12210", "semestre": 5, "campus": "Campus Central", "periodo": "202610", "times": {"1": "08:30 - 09:15", "2": "09:25 - 10:10", "3": "10:20 - 11:05", "4": "11:15 - 12:00", "5": "12:10 - 12:55", "6": "13:05 - 13:50", "7": "14:00 - 14:45", "8": "14:50 - 15:35", "9": "15:50 - 16:35", "10": "16:45 - 17:30", "11": "17:40 - 18:25", "12": "18:35 - 19:20", "13": "19:30 - 20:15", "14": "20:25 - 21:10"}, "offer": [{"code": "CINF101", "nsec": 6, "tipos": ["TAL"]}, {"code": "CINF102", "nsec": 6, "tipos": ["TAL"]}, {"code": "MAT316", "nsec": 10, "tipos": ["AYU", "TEO"]}, {"code": "PTEC102", "nsec": 7, "tipos": ["TAL"]}, {"code": "FIC105", "nsec": 4, "tipos": ["TAL"]}], "nopt": 4, "schedules": {"opt1": [{"day": "Jueves", "m0": 3, "m1": 4, "code": "MAT316", "sec": "551", "nrc": "3591", "tipo": "TEO", "prof": "J. Vega", "vac": 45, "ins": 45}, {"day": "Jueves", "m0": 5, "m1": 6, "code": "CINF101", "sec": "551", "nrc": "7906", "tipo": "TAL", "prof": "E. Cortés", "vac": 40, "ins": 40}, {"day": "Jueves", "m0": 7, "m1": 8, "code": "PTEC102", "sec": "550", "nrc": "7959", "tipo": "TAL", "prof": "S. Espinoza", "vac": 30, "ins": 30}, {"day": "Lunes", "m0": 1, "m1": 2, "code": "FIC105", "sec": "555", "nrc": "11322", "tipo": "TAL", "prof": "C. Soto", "vac": 31, "ins": 31}, {"day": "Lunes", "m0": 3, "m1": 4, "code": "CINF102", "sec": "550", "nrc": "7911", "tipo": "TAL", "prof": "P. Carrasco", "vac": 30, "ins": 30}, {"day": "Martes", "m0": 3, "m1": 4, "code": "MAT316", "sec": "551", "nrc": "3591", "tipo": "TEO", "prof": "J. Vega", "vac": 45, "ins": 45}, {"day": "Martes", "m0": 5, "m1": 6, "code": "CINF101", "sec": "551", "nrc": "7906", "tipo": "TAL", "prof": "E. Cortés", "vac": 40, "ins": 40}, {"day": "Martes", "m0": 7, "m1": 8, "code": "PTEC102", "sec": "550", "nrc": "7959", "tipo": "TAL", "prof": "S. Espinoza", "vac": 30, "ins": 30}, {"day": "Miércoles", "m0": 3, "m1": 4, "code": "MAT316", "sec": "551", "nrc": "3591", "tipo": "TEO", "prof": "J. Vega", "vac": 45, "ins": 45}, {"day": "Miércoles", "m0": 5, "m1": 6, "code": "CINF102", "sec": "550", "nrc": "7911", "tipo": "TAL", "prof": "P. Carrasco", "vac": 30, "ins": 30}, {"day": "Viernes", "m0": 1, "m1": 2, "code": "FIC105", "sec": "555", "nrc": "11322", "tipo": "TAL", "prof": "C. Soto", "vac": 31, "ins": 31}, {"day": "Viernes", "m0": 13, "m1": 14, "code": "MAT316", "sec": "552", "nrc": "3592", "tipo": "AYU", "prof": "M. Riquelme", "vac": 45, "ins": 45}], "opt2": [{"day": "Jueves", "m0": 3, "m1": 4, "code": "CINF101", "sec": "553", "nrc": "7908", "tipo": "TAL", "prof": "E. Cortés", "vac": 24, "ins": 24}, {"day": "Lunes", "m0": 1, "m1": 2, "code": "CINF102", "sec": "555", "nrc": "7916", "tipo": "TAL", "prof": "F. Castro", "vac": 47, "ins": 47}, {"day": "Lunes", "m0": 9, "m1": 10, "code": "PTEC102", "sec": "553", "nrc": "7962", "tipo": "TAL", "prof": "P. Núñez", "vac": 30, "ins": 30}, {"day": "Lunes", "m0": 13, "m1": 14, "code": "MAT316", "sec": "559", "nrc": "15028", "tipo": "AYU", "prof": "M. Riquelme", "vac": 45, "ins": 45}, {"day": "Martes", "m0": 1, "m1": 2, "code": "FIC105", "sec": "556", "nrc": "11323", "tipo": "TAL", "prof": "R. Fernández", "vac": 31, "ins": 31}, {"day": "Martes", "m0": 3, "m1": 4, "code": "CINF101", "sec": "553", "nrc": "7908", "tipo": "TAL", "prof": "E. Cortés", "vac": 24, "ins": 24}, {"day": "Miércoles", "m0": 9, "m1": 10, "code": "PTEC102", "sec": "553", "nrc": "7962", "tipo": "TAL", "prof": "P. Núñez", "vac": 30, "ins": 30}, {"day": "Miércoles", "m0": 13, "m1": 14, "code": "MAT316", "sec": "657", "nrc": "3597", "tipo": "TEO", "prof": "J. Vega", "vac": 60, "ins": 48}, {"day": "Sábado", "m0": 3, "m1": 4, "code": "MAT316", "sec": "657", "nrc": "3597", "tipo": "TEO", "prof": "J. Vega", "vac": 60, "ins": 48}, {"day": "Viernes", "m0": 1, "m1": 2, "code": "CINF102", "sec": "555", "nrc": "7916", "tipo": "TAL", "prof": "F. Castro", "vac": 47, "ins": 47}, {"day": "Viernes", "m0": 3, "m1": 4, "code": "FIC105", "sec": "556", "nrc": "11323", "tipo": "TAL", "prof": "R. Fernández", "vac": 31, "ins": 31}], "opt3": [{"day": "Jueves", "m0": 1, "m1": 2, "code": "FIC105", "sec": "553", "nrc": "11320", "tipo": "TAL", "prof": "A. Rojas", "vac": 33, "ins": 33}, {"day": "Jueves", "m0": 3, "m1": 4, "code": "MAT316", "sec": "553", "nrc": "3593", "tipo": "TEO", "prof": "J. Bustos", "vac": 45, "ins": 45}, {"day": "Jueves", "m0": 7, "m1": 8, "code": "CINF101", "sec": "550", "nrc": "7905", "tipo": "TAL", "prof": "E. Cortés", "vac": 40, "ins": 36}, {"day": "Jueves", "m0": 9, "m1": 10, "code": "PTEC102", "sec": "561", "nrc": "7970", "tipo": "TAL", "prof": "P. Núñez", "vac": 30, "ins": 30}, {"day": "Lunes", "m0": 5, "m1": 6, "code": "CINF102", "sec": "551", "nrc": "7912", "tipo": "TAL", "prof": "F. Castro", "vac": 30, "ins": 30}, {"day": "Martes", "m0": 3, "m1": 4, "code": "MAT316", "sec": "553", "nrc": "3593", "tipo": "TEO", "prof": "J. Bustos", "vac": 45, "ins": 45}, {"day": "Martes", "m0": 7, "m1": 8, "code": "CINF101", "sec": "550", "nrc": "7905", "tipo": "TAL", "prof": "E. Cortés", "vac": 40, "ins": 36}, {"day": "Martes", "m0": 9, "m1": 10, "code": "PTEC102", "sec": "561", "nrc": "7970", "tipo": "TAL", "prof": "P. Núñez", "vac": 30, "ins": 30}, {"day": "Miércoles", "m0": 3, "m1": 4, "code": "MAT316", "sec": "553", "nrc": "3593", "tipo": "TEO", "prof": "J. Bustos", "vac": 45, "ins": 45}, {"day": "Viernes", "m0": 1, "m1": 2, "code": "FIC105", "sec": "553", "nrc": "11320", "tipo": "TAL", "prof": "A. Rojas", "vac": 33, "ins": 33}, {"day": "Viernes", "m0": 5, "m1": 6, "code": "CINF102", "sec": "551", "nrc": "7912", "tipo": "TAL", "prof": "F. Castro", "vac": 30, "ins": 30}, {"day": "Viernes", "m0": 13, "m1": 14, "code": "MAT316", "sec": "558", "nrc": "14476", "tipo": "AYU", "prof": "M. Riquelme", "vac": 45, "ins": 45}], "opt4": [{"day": "Jueves", "m0": 1, "m1": 2, "code": "CINF101", "sec": "554", "nrc": "7909", "tipo": "TAL", "prof": "F. Sepúlveda", "vac": 50, "ins": 50}, {"day": "Jueves", "m0": 3, "m1": 4, "code": "MAT316", "sec": "559", "nrc": "15028", "tipo": "TEO", "prof": "I. Morales", "vac": 45, "ins": 45}, {"day": "Jueves", "m0": 7, "m1": 8, "code": "PTEC102", "sec": "552", "nrc": "7961", "tipo": "TAL", "prof": "P. Núñez", "vac": 30, "ins": 30}, {"day": "Lunes", "m0": 1, "m1": 2, "code": "FIC105", "sec": "554", "nrc": "11321", "tipo": "TAL", "prof": "M. Tapia", "vac": 33, "ins": 32}, {"day": "Lunes", "m0": 3, "m1": 4, "code": "CINF102", "sec": "553", "nrc": "7914", "tipo": "TAL", "prof": "F. Castro", "vac": 28, "ins": 28}, {"day": "Martes", "m0": 1, "m1": 2, "code": "CINF101", "sec": "554", "nrc": "7909", "tipo": "TAL", "prof": "F. Sepúlveda", "vac": 50, "ins": 50}, {"day": "Martes", "m0": 3, "m1": 4, "code": "MAT316", "sec": "559", "nrc": "15028", "tipo": "TEO", "prof": "I. Morales", "vac": 45, "ins": 45}, {"day": "Martes", "m0": 7, "m1": 8, "code": "PTEC102", "sec": "552", "nrc": "7961", "tipo": "TAL", "prof": "P. Núñez", "vac": 30, "ins": 30}, {"day": "Miércoles", "m0": 3, "m1": 4, "code": "MAT316", "sec": "559", "nrc": "15028", "tipo": "TEO", "prof": "I. Morales", "vac": 45, "ins": 45}, {"day": "Sábado", "m0": 1, "m1": 2, "code": "MAT316", "sec": "657", "nrc": "3597", "tipo": "AYU", "prof": "M. Riquelme", "vac": 60, "ins": 48}, {"day": "Viernes", "m0": 1, "m1": 2, "code": "FIC105", "sec": "554", "nrc": "11321", "tipo": "TAL", "prof": "M. Tapia", "vac": 33, "ins": 32}, {"day": "Viernes", "m0": 3, "m1": 4, "code": "CINF102", "sec": "553", "nrc": "7914", "tipo": "TAL", "prof": "F. Castro", "vac": 28, "ins": 28}]}};
+const DAYS=["Lunes","Martes","Miércoles","Jueves","Viernes","Sábado"];
+const TIPOS={TAL:"Taller",TEO:"Teoría",AYU:"Ayudantía",LAB:"Laboratorio"};
+const MODS=Object.keys(DATA.times).map(Number).sort((a,b)=>a-b);
+const NMOD=MODS.length;
+let current="opt1", hidden=new Set();
+
+document.getElementById("sub").innerHTML=
+  "<b>"+DATA.carrera+"</b> · Plan "+DATA.plan+" · "+DATA.campus+" · Periodo "+DATA.periodo;
+const ncourses=DATA.offer.length, nsec=DATA.offer.reduce((s,o)=>s+o.nsec,0);
+document.getElementById("offerTxt").textContent=ncourses+" asignaturas, "+nsec+" secciones";
+document.getElementById("badgeTxt").textContent=DATA.nopt+" horarios factibles · 0 topes";
+
+// options tabs
+const optsEl=document.getElementById("opts");
+for(let i=1;i<=DATA.nopt;i++){
+  const b=document.createElement("button");
+  b.className="tab"+(i===1?" active":""); b.textContent="Opción "+i; b.dataset.opt="opt"+i;
+  b.onclick=()=>{current="opt"+i;document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("active",t===b));render(true);};
+  optsEl.appendChild(b);
+}
+
+// legend (courses present in current pool)
+const COURSES=DATA.offer.map(o=>o.code);
+const legEl=document.getElementById("leg");
+COURSES.forEach(c=>{
+  const s=document.createElement("span"); s.className="lg"; s.dataset.code=c;
+  s.innerHTML='<i style="background:var(--c-'+c+')"></i>'+c;
+  s.onclick=()=>{hidden.has(c)?hidden.delete(c):hidden.add(c);s.classList.toggle("off");applyDim();};
+  legEl.appendChild(s);
+});
+function applyDim(){document.querySelectorAll(".ev").forEach(e=>e.classList.toggle("dim",hidden.has(e.dataset.code)));}
+
+function render(animate){
+  const cal=document.getElementById("cal");
+  cal.style.gridTemplateColumns="58px repeat(6,1fr)";
+  cal.style.gridTemplateRows="auto repeat("+NMOD+",38px)";
+  let h='<div class="ch"></div>';
+  DAYS.forEach(d=>h+='<div class="ch">'+d+'</div>');
+  // time column + empty slots
+  MODS.forEach((m,ri)=>{
+    const tt=DATA.times[m].split(" - ");
+    h+='<div class="tcol" style="grid-column:1;grid-row:'+(ri+2)+'"><b>'+tt[0]+'</b><span>'+tt[1]+'</span></div>';
+    for(let c=0;c<6;c++) h+='<div class="slot" style="grid-column:'+(c+2)+';grid-row:'+(ri+2)+'"></div>';
+  });
+  cal.innerHTML=h;
+  // events
+  const evs=DATA.schedules[current]||[];
+  let delay=0;
+  evs.forEach(e=>{
+    const col=DAYS.indexOf(e.day)+2;
+    const r0=MODS.indexOf(e.m0)+2, r1=MODS.indexOf(e.m1)+2;
+    if(col<2||r0<2) return;
+    const div=document.createElement("div");
+    div.className="ev"+(animate?" enter":""); div.dataset.code=e.code;
+    div.style.gridColumn=col; div.style.gridRow=(r0)+" / "+(r1+1);
+    div.style.background="var(--c-"+e.code+")";
+    if(animate){div.style.animationDelay=delay+"ms";delay+=45;}
+    div.innerHTML='<span class="tp">'+(TIPOS[e.tipo]||e.tipo)+'</span>'+
+      '<span class="code">'+e.code+'</span>'+
+      '<span class="nrc">Sec '+e.sec+' · NRC '+e.nrc+'</span>'+
+      '<span class="pr">'+e.prof+'</span>'+
+      '<span class="cap">Vac '+e.vac+' · Ins '+e.ins+'</span>';
+    cal.appendChild(div);
+  });
+  applyDim();
+}
+
+// generate button: brief animation then show opt1
+document.getElementById("genBtn").onclick=function(){
+  const b=this; b.classList.add("busy"); b.querySelector("svg").style.transition="transform .8s"; b.querySelector("svg").style.transform="rotate(360deg)";
+  current="opt1";
+  document.querySelectorAll(".tab").forEach((t,i)=>t.classList.toggle("active",i===0));
+  setTimeout(()=>{render(true);b.classList.remove("busy");b.querySelector("svg").style.transform="";},520);
+};
+
+render(true);
+function reportHeight(){var hh=Math.ceil(document.body.getBoundingClientRect().height)+2;parent.postMessage({type:"goaDemoHeight",h:hh},"*");}
+addEventListener("load",function(){reportHeight();setTimeout(reportHeight,250);setTimeout(reportHeight,800);});
+addEventListener("resize",reportHeight);
+if(window.ResizeObserver){new ResizeObserver(reportHeight).observe(document.body);}
+setTimeout(reportHeight,60);
+</script>
+</body>
+</html>

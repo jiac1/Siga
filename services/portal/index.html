@@ -63,7 +63,7 @@
     <div class="aviso" id="aviso" hidden></div>
     <div id="secciones"></div>
   </main>
-  <footer>SIGA-DSS · Proyecto de título · Cada módulo puede usarse por separado o como parte de la suite.</footer>
+  <footer>SIGA-DSS · Proyecto de título · Cada módulo puede usarse por separado o como parte de la suite. · <a id="sitio-siga" href="http://localhost:8090/">Conoce SIGA</a></footer>
 
   <script src="shared/suite-config.js"></script>
   <script src="shared/auth.js"></script>
@@ -80,14 +80,13 @@
     {slug:"mapa-calor", nombre:"Mapa de calor de salas", icono:"MC", color:"#1d3e63", ruta:null,
      descripcion:"Ocupación de salas por bloque horario a partir de la programación académica.", publico:false, grupo:"gestion"},
     {slug:"estres-malla", nombre:"Estrés de malla", icono:"EM", color:"#2f5233", ruta:null,
-     descripcion:"Cuellos de botella de la malla según tasas de reprobación.", publico:false, grupo:"gestion"},
-    {slug:"siga", nombre:"SIGA · visión de producto", icono:"S", color:"#8794a6", ruta:"apps/siga/index.html",
-     descripcion:"Presentación del sistema integrado de gestión académica (datos de ejemplo).", publico:false, grupo:"estudiantes"}
+     descripcion:"Cuellos de botella de la malla según tasas de reprobación.", publico:false, grupo:"gestion"}
   ];
   const GRUPOS = {estudiantes:"Para estudiantes", postulantes:"Para postulantes", gestion:"Gestión académica"};
-  const GRUPO_DE = {"malla":"estudiantes","horarios":"estudiantes","siga":"estudiantes","convalidacion":"postulantes",
+  const GRUPO_DE = {"malla":"estudiantes","horarios":"estudiantes","convalidacion":"postulantes",
                     "mapa-calor":"gestion","estres-malla":"gestion"};
   const CFG = window.SUITE_CONFIG;
+  if (CFG.sitioSiga) document.getElementById("sitio-siga").href = CFG.sitioSiga;
 
   function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
   function rutaDe(m, modo){
