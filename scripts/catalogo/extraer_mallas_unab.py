@@ -1,8 +1,9 @@
 """Extrae las mallas UNAB embebidas en la app Malla curricular a JSON.
 
 Reemplaza a services/portal/scripts/extraer_mallas.js (requería Node.js y
-rutas absolutas de otro equipo). Lee el arreglo `CURSOS` de cada
-services/portal/apps/malla/malla_*.html y escribe:
+rutas absolutas de otro equipo). Lee los datos de cada carrera desde
+services/portal/apps/malla/datos/<slug>.json (fuente de verdad de la app
+Malla curricular, que los muestra con la plantilla única ver.html) y escribe:
 
   services/portal/shared/mallas/<slug>.json + index.json   (catálogo del portal)
   services/estres-malla/static/mallas/                      (copia para Estrés de Malla
@@ -14,16 +15,14 @@ Uso:  python scripts/catalogo/extraer_mallas_unab.py
 from __future__ import annotations
 
 import json
-import re
 import shutil
 import sys
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[2]
-MALLAS_HTML = RAIZ / "services" / "portal" / "apps" / "malla"
+DATOS_MALLA = RAIZ / "services" / "portal" / "apps" / "malla" / "datos"
 SALIDA = RAIZ / "services" / "portal" / "shared" / "mallas"
 COPIA_ESTRES = RAIZ / "services" / "estres-malla" / "static" / "mallas"
-RE_CURSOS = re.compile(r"<script>const CURSOS = (\[.*?\]);</script>", re.S)
 
 # Metadatos de cada carrera (nombre y resolución), igual que en apps/malla/index.html
 CARRERAS = [
@@ -58,20 +57,19 @@ CARRERAS = [
 def main() -> int:
     SALIDA.mkdir(parents=True, exist_ok=True)
     indice = []
-    for slug, archivo, nombre, badge in CARRERAS:
-        html = (MALLAS_HTML / archivo).read_text(encoding="utf-8")
-        m = RE_CURSOS.search(html)
-        if not m:
-            print("Sin arreglo CURSOS en", archivo, file=sys.stderr)
+    for slug, _archivo_antiguo, nombre, badge in CARRERAS:
+        ruta = DATOS_MALLA / f"{slug}.json"
+        if not ruta.exists():
+            print("Sin datos de malla para", slug, "en", ruta, file=sys.stderr)
             return 1
-        cursos = json.loads(m.group(1))
+        cursos = json.loads(ruta.read_text(encoding="utf-8"))["cursos"]
         semestres = {c["semestre"] for c in cursos}
         total = sum(c.get("creditos") or 0 for c in cursos)
         datos = {
             "slug": slug,
             "nombre": nombre,
             "badge": badge,
-            "href": archivo,
+            "href": f"ver.html?c={slug}",
             "nCursos": len(cursos),
             "nSemestres": len(semestres),
             "totalCreditos": total,

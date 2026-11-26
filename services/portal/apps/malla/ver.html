@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Malla curricular · SIGA-DSS</title>
+<meta name="description" content="Malla curricular interactiva: prerrequisitos, áreas de formación y registro de avance.">
+<link rel="icon" type="image/svg+xml" href="../../shared/favicon.svg">
+<link rel="stylesheet" href="../../shared/tokens.css">
+<link rel="stylesheet" href="malla.css">
+<link rel="stylesheet" href="../../shared/suite-bar.css">
+<link rel="stylesheet" href="../../shared/tema-apps.css" data-siga-tema>
+<style>
+  /* Estados de carga y error de la plantilla única */
+  body.cargando .board-scroll,body.cargando .legend-wrap,body.cargando .progress-wrap{opacity:.35;pointer-events:none}
+  body.con-error .progress-wrap,body.con-error .legend-wrap,body.con-error .board-scroll,body.con-error .foot,body.con-error header.top{display:none}
+  .estado{display:grid;place-items:center;min-height:60vh;padding:24px}
+  .estado[hidden]{display:none}
+  .estado-caja{max-width:460px;text-align:center;background:var(--siga-surface);border:1px solid var(--siga-line);
+    border-radius:var(--siga-r-xl);padding:36px;box-shadow:var(--siga-shadow)}
+  .estado-caja h2{font-size:22px;letter-spacing:-.02em;margin-bottom:8px}
+  .estado-caja p{color:var(--siga-ink-2);line-height:1.6}
+  .estado-btn{display:inline-block;margin-top:20px;background:var(--siga-brand);color:#fff;text-decoration:none;
+    padding:11px 20px;border-radius:99px;font-weight:700}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body class="cargando">
+<script>window.SUITE_APP_DEPTH = 2;</script>
+<script src="../../shared/suite-config.js"></script>
+<script src="../../shared/auth.js"></script>
+<script>SuiteAuth.requireLogin({modulo: "malla"});</script>
+<script src="../../shared/suite-bar.js" data-app="Malla curricular"></script>
+  <header class="top">
+    <div class="top-inner">
+      <div class="eyebrow">
+        <span><a href="index.html" style="color:inherit">Mallas</a> · Universidad Andrés Bello · Facultad de Ingeniería</span>
+        <span class="dun" id="dun"></span>
+      </div>
+      <h1 id="titulo">Cargando malla…</h1>
+      <div class="grado" id="grado"></div>
+      <div class="stats" id="stats"></div>
+    </div>
+  </header>
+
+  <div class="progress-wrap">
+    <div class="progress-inner">
+      <div class="prog-stats">
+        <div class="prog-stat"><b id="prog-aprob">0</b><span id="prog-aprob-l"></span></div>
+        <div class="prog-stat" id="prog-cred-box"><b id="prog-cred">0</b><span id="prog-cred-l"></span></div>
+      </div>
+      <div class="prog-bar" id="prog-bar" role="progressbar" aria-label="Avance de carrera" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div class="prog-fill" id="prog-fill"></div>
+        <span class="prog-pct" id="prog-pct">0%</span>
+      </div>
+      <button class="prog-reset" id="prog-reset" title="Desmarcar todas">↺ Reiniciar</button>
+    </div>
+  </div>
+
+  <div class="legend-wrap">
+    <div class="legend" id="legend">
+      <span class="lbl">Áreas</span>
+    </div>
+  </div>
+
+  <div class="board-scroll">
+    <div class="board" id="board"></div>
+  </div>
+
+  <main class="estado" id="estado" role="alert" hidden></main>
+
+  <footer class="foot" id="foot"></footer>
+
+  <div class="backdrop" id="backdrop"></div>
+  <aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="dw-name" aria-hidden="true">
+    <div class="drawer-head">
+      <div class="bar" id="dw-bar"></div>
+      <button class="closeb" id="dw-close" aria-label="Cerrar detalle">&#10005;</button>
+      <span class="tag" id="dw-tag"></span>
+      <div class="code mono" id="dw-code"></div>
+      <h2 id="dw-name"></h2>
+      <div class="facts">
+        <div><span id="dw-per-l">Semestre</span><b id="dw-sem"></b></div>
+        <div id="dw-cr-box">Créditos<b id="dw-cr"></b></div>
+        <div>Área<b id="dw-area" style="font-size:14px"></b></div>
+      </div>
+      <button class="dw-aprob" id="dw-aprob"></button>
+    </div>
+    <div class="drawer-body">
+      <div class="sec" id="dw-prq-sec">
+        <p class="sec-title">Prerrequisitos</p>
+        <div id="dw-prq" class="chips-row"></div>
+      </div>
+      <div class="sec" id="dw-dep-sec">
+        <p class="sec-title">Habilita</p>
+        <div id="dw-dep" class="chips-row"></div>
+      </div>
+      <div class="sec" id="dw-cont-sec">
+        <p class="sec-title">Contenidos</p>
+        <p class="contenidos" id="dw-cont"></p>
+      </div>
+      <div class="sec" id="dw-ae-sec">
+        <p class="sec-title">Aprendizajes esperados</p>
+        <div id="dw-ae"></div>
+      </div>
+    </div>
+  </aside>
+
+<script src="malla.js"></script>
+</body>
+</html>
