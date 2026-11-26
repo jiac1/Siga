@@ -96,6 +96,16 @@ def test_flujo_completo_revisar_resolver_y_avisar(staff, mailoutbox):
     # una solicitud cerrada ya no admite cambios
     r = staff.post(f"{G}/{folio}/items/{bd['id']}", {"decision": "aprobada"}, content_type="application/json")
     assert r.status_code == 409
+    r = staff.post(f"{G}/{folio}/resolver", {"estado": "descartada"}, content_type="application/json")
+    assert r.status_code == 409
+
+
+def test_gestion_solo_acepta_json(staff):
+    folio = solicitud(staff)
+    item = Item.objects.filter(solicitud__folio=folio).first()
+    r = staff.post(f"{G}/{folio}/items/{item.pk}", {"decision": "rechazada"})  # formulario
+    assert r.status_code == 415
+    assert Item.objects.get(pk=item.pk).decision == Item.Decision.PENDIENTE
 
 
 def test_aprobar_no_admite_asignatura_de_otra_carrera(staff):

@@ -22,6 +22,7 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import permissions, serializers, status
+from rest_framework.parsers import JSONParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -33,6 +34,18 @@ from . import servicio
 from .models import Equivalencia, Item, Solicitud
 
 ROLES_GESTION = {Rol.SUPERADMIN, Rol.ADMIN_INSTITUCION, Rol.STAFF, Rol.DOCENTE}
+CERRADAS = (Solicitud.Estado.RESUELTA, Solicitud.Estado.DESCARTADA)
+
+
+class GestionView(APIView):
+    """Base de la gestión: solo JSON.
+
+    La cookie de sesión es SameSite=Lax (no viaja en POST de otros sitios);
+    además, exigir JSON impide que un formulario HTML de un subdominio
+    hermano dispare acciones sin pasar por un preflight CORS.
+    """
+
+    parser_classes = [JSONParser]
 
 
 class EsGestorConvalidacion(permissions.BasePermission):
@@ -104,7 +117,7 @@ def _registrar_precedente(item: Item, usuario) -> None:
     )
 
 
-class BandejaView(APIView):
+class BandejaView(GestionView):
     permission_classes = [EsGestorConvalidacion]
 
     @extend_schema(
@@ -129,7 +142,7 @@ class BandejaView(APIView):
         return Response({"totales": totales, "solicitudes": [_resumen_solicitud(s) for s in qs[:200]]})
 
 
-class DetalleSolicitudView(APIView):
+class DetalleSolicitudView(GestionView):
     permission_classes = [EsGestorConvalidacion]
 
     @extend_schema(summary="Detalle de una solicitud con sus asignaturas")
@@ -182,13 +195,13 @@ class DecisionSerializer(serializers.Serializer):
     asignatura_destino_final = serializers.IntegerField(required=False, allow_null=True)
 
 
-class DecisionItemView(APIView):
+class DecisionItemView(GestionView):
     permission_classes = [EsGestorConvalidacion]
 
     @extend_schema(summary="Aprobar, rechazar o dejar pendiente una asignatura", request=DecisionSerializer)
     def post(self, request, folio, item_id):
         s = get_object_or_404(Solicitud, folio=folio.upper())
-        if s.estado in (Solicitud.Estado.RESUELTA, Solicitud.Estado.DESCARTADA):
+        if s.estado in CERRADAS:
             return Response({"detail": "La solicitud ya está cerrada."}, status=status.HTTP_409_CONFLICT)
         item = get_object_or_404(Item, pk=item_id, solicitud=s)
         entrada = DecisionSerializer(data=request.data)
@@ -217,13 +230,13 @@ class DecisionItemView(APIView):
         return Response({"id": item.pk, "decision": item.decision, "final": _asig(final), "resumen": s.resumen})
 
 
-class AceptarSugeridasView(APIView):
+class AceptarSugeridasView(GestionView):
     permission_classes = [EsGestorConvalidacion]
 
     @extend_schema(summary="Aprobar de una vez las sugerencias «Convalidable» aprobadas en origen")
     def post(self, request, folio):
         s = get_object_or_404(Solicitud, folio=folio.upper())
-        if s.estado in (Solicitud.Estado.RESUELTA, Solicitud.Estado.DESCARTADA):
+        if s.estado in CERRADAS:
             return Response({"detail": "La solicitud ya está cerrada."}, status=status.HTTP_409_CONFLICT)
         n = 0
         with transaction.atomic():
@@ -248,12 +261,14 @@ class ResolverSerializer(serializers.Serializer):
     observaciones = serializers.CharField(required=False, allow_blank=True, max_length=4000)
 
 
-class ResolverSolicitudView(APIView):
+class ResolverSolicitudView(GestionView):
     permission_classes = [EsGestorConvalidacion]
 
     @extend_schema(summary="Cerrar la solicitud y avisar al postulante por correo", request=ResolverSerializer)
     def post(self, request, folio):
         s = get_object_or_404(Solicitud.objects.select_related("carrera_destino"), folio=folio.upper())
+        if s.estado in CERRADAS:
+            return Response({"detail": "La solicitud ya está cerrada."}, status=status.HTTP_409_CONFLICT)
         entrada = ResolverSerializer(data=request.data)
         entrada.is_valid(raise_exception=True)
         d = entrada.validated_data
@@ -307,7 +322,7 @@ def _equivalencia(e: Equivalencia) -> dict:
     }
 
 
-class EquivalenciasView(APIView):
+class EquivalenciasView(GestionView):
     permission_classes = [EsGestorConvalidacion]
 
     @extend_schema(
@@ -351,7 +366,7 @@ class NuevaEquivalenciaSerializer(serializers.Serializer):
     criterio = serializers.CharField(max_length=300)
 
 
-class RegistrarEquivalenciaView(APIView):
+class RegistrarEquivalenciaView(GestionView):
     permission_classes = [EsGestorConvalidacion]
 
     @extend_schema(summary="Registrar o corregir una equivalencia a mano", request=NuevaEquivalenciaSerializer)
