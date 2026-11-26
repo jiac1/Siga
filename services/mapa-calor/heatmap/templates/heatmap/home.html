@@ -100,6 +100,12 @@
   .feat .ico { width: 52px; height: 52px; margin: 0 auto .7rem; border-radius: 14px; background: var(--siga-brand-soft); }
   .feat .ttl { font-size: .85rem; font-weight: 700; margin-bottom: .3rem; }
   .feat .dsc { font-size: .75rem; color: var(--muted); line-height: 1.5; }
+  .inv-row{display:flex;flex-direction:column;gap:4px;text-align:left;margin:14px 0 6px}
+  .inv-row label{font-weight:700;font-size:14px}
+  .inv-row label span{font-weight:400;color:var(--siga-ink-2,#5B5E56)}
+  .inv-row input{font:inherit;font-size:14px}
+  .inv-row small{font-size:12.5px;color:var(--siga-ink-2,#5B5E56)}
+  .plantillas{font-size:13px;color:var(--siga-ink-2,#5B5E56);text-align:left;margin:4px 0 14px}
 </style>
 
 <div class="hero">
@@ -118,7 +124,7 @@
         <input type="file" name="archivo" id="file-input" accept=".xlsx" aria-labelledby="drop-title" aria-describedby="drop-sub drop-error">
         <div class="drop-icon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V5M7 10l5-5 5 5M5 20h14"/></svg></div>
         <div class="drop-title" id="drop-title">Arrastra tu archivo aquí</div>
-        <div class="drop-sub" id="drop-sub">o haz clic para seleccionar · Solo .xlsx</div>
+        <div class="drop-sub" id="drop-sub">o haz clic para seleccionar · la misma programación de Banner que usa el Generador de Horarios (.xlsx)</div>
       </div>
       <p class="drop-error" id="drop-error" role="alert"></p>
 
@@ -128,6 +134,14 @@
         <button type="button" class="remove" id="file-remove" title="Quitar archivo" aria-label="Quitar archivo">×</button>
       </div>
 
+      <div class="inv-row">
+        <label for="inv-input">Inventario de salas <span>(opcional)</span></label>
+        <input type="file" name="inventario" id="inv-input" accept=".xlsx" aria-describedby="inv-ayuda">
+        <small id="inv-ayuda">Con el inventario aparecen también las salas que no tienen clases y se usa su capacidad real.
+          También puedes incluirlo como una hoja más del libro de programación.</small>
+      </div>
+      <p class="plantillas">Plantillas: <a href="{% url 'plantilla' 'programacion' %}">programación</a> ·
+        <a href="{% url 'plantilla' 'inventario' %}">inventario de salas</a></p>
       <button type="submit" class="btn btn-primary btn-upload" id="btn-submit" disabled>
         Generar mapa de calor
       </button>
@@ -181,6 +195,11 @@ function setFile(file) {
   btnSubmit.disabled = false;
 }
 
+const invInput = document.getElementById('inv-input');
+invInput.addEventListener('change', () => {
+  const f = invInput.files[0];
+  if (f && !esXlsx(f)) { invInput.value = ''; dropError.textContent = `«${f.name}» no es un archivo .xlsx.`; }
+});
 fileInput.addEventListener('change', () => { if(fileInput.files[0]) setFile(fileInput.files[0]); });
 
 dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });

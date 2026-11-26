@@ -44,18 +44,39 @@ También acepta dos formatos:
 
 ## Mapa de Calor de Salas
 
-Un solo archivo `.xlsx`.
+Lee **la misma programación que el Generador de Horarios**: no hay que
+preparar un archivo distinto.
 
-- **La fila de encabezados debe estar en la fila 11** de la hoja (hay 10 filas
-  de título/metadata arriba, típico de un export de Banner/Syaproa).
-- Columnas obligatorias, con ese nombre exacto: **`Horario`**, **`Edificio`**,
-  **`Sala`**, **`Capacidad Sala`**.
-- Cada celda puede traer varios valores separados por `/` (ej. una fila con
-  dos horarios, dos edificios y dos salas distintas para la misma sección) —
-  la app los separa y los alinea por posición.
+### 1. Programación (obligatoria) — `.xlsx`
 
-Si falta alguna de las 4 columnas, la app rechaza el archivo y muestra
-exactamente cuál falta y cuáles sí encontró.
+- El encabezado se busca en las **primeras 60 filas de cada hoja** (sirve el
+  export de Banner/Syaproa con filas de título arriba, o una planilla propia).
+- Columnas reconocidas, sin importar mayúsculas ni tildes:
+  - **`Horario`** (obligatoria): por ejemplo `.Lu 0830 - 1010` o `Lu 08:30-10:10 Mi 10:20-12:00`.
+  - **`Edificio`** (obligatoria).
+  - **`Sala`** (obligatoria).
+  - `Capacidad Sala` / `Capacidad` (opcional). Sin capacidad, la sala no se puede filtrar por capacidad.
+- Cada celda puede traer varios valores separados por `/`, que se alinean por posición.
+- Plantilla: `/mapa-calor/plantillas/programacion.xlsx`.
+
+### 2. Inventario de salas (opcional) — `.xlsx`
+
+Columnas `Edificio`, `Sala` y `Capacidad`, más `Tipo sala` si se quiere. Puede
+ser **una hoja más del mismo libro** o un archivo aparte. Con el inventario:
+
+- aparecen las salas sin clases, libres todo el período;
+- la capacidad del inventario reemplaza a la declarada en la programación.
+
+Plantilla: `/mapa-calor/plantillas/inventario.xlsx`.
+
+### Salida
+
+Muestra el mapa por edificio, las salas libres por módulo (filtrables por
+capacidad mínima y edificio) y el índice de ocupación, y entrega un Excel con
+el reporte. En la Suite, el análisis queda además en la cuenta del usuario
+(`espacio/estado/mapa-calor/ultimo`). Para cada sala se guarda una máscara de
+20 bits por día con los módulos ocupados. De ahí lo toman otras apps, como
+Fechas de Exámenes.
 
 ---
 
@@ -103,6 +124,6 @@ Dos cargas, ambas en **PDF** (no Excel):
 | App | Archivo(s) | Formato |
 |---|---|---|
 | Generador de Horarios | Datos (oblig.) + Malla (opcional) | `.xlsx` × 2 |
-| Mapa de Calor | 1 archivo | `.xlsx`, encabezado en fila 11 |
+| Mapa de Calor | Programación (oblig.) + inventario de salas (opcional) | `.xlsx`, encabezado detectado |
 | Estrés de Malla | `malla.xlsx` + `actas.xlsx` | `.xlsx` × 2, columnas por posición |
 | Convalidación con IA | Certificado + programas | `.pdf` × N |

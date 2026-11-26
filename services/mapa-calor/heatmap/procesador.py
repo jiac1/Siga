@@ -188,10 +188,111 @@ def pct_to_color(pct):
     return f"#{r:02X}{g:02X}{b:02X}"
 
 
+
+# ===============================================================
+# LECTURA DE LA ENTRADA
+# ===============================================================
+# La misma programación que usa el Generador de Horarios (export
+# "Programación Académica" de Banner/Syaproa o planilla propia): el
+# encabezado se busca en las primeras 60 filas de cada hoja y los nombres
+# de columna se comparan sin mayúsculas ni tildes.
+FILAS_BUSQUEDA = 60
+ALIAS = {
+    "horario":   ("horario", "horarios", "horario ocupado"),
+    "edificio":  ("edificio", "edif", "sede edificio"),
+    "sala":      ("sala", "salas", "aula", "sala asignada"),
+    "capacidad": ("capacidad sala", "capacidad", "cap sala", "capacidad de sala", "aforo"),
+    "tipo":      ("tipo sala", "tipo de sala"),
+}
+
+
+def _columnas(fila):
+    """Mapea cada campo conocido a su índice de columna en una fila de encabezado."""
+    norm = [normtxt(v) for v in fila]
+    idx = {}
+    for campo, nombres in ALIAS.items():
+        for i, v in enumerate(norm):
+            if v in nombres:
+                idx[campo] = i
+                break
+    return idx
+
+
+def _buscar_tabla(hoja, requeridos):
+    for r in range(min(FILAS_BUSQUEDA, len(hoja))):
+        idx = _columnas(list(hoja.iloc[r].values))
+        if all(c in idx for c in requeridos):
+            return r, idx
+    return None, None
+
+
+def _tabla(hoja, r, idx):
+    cuerpo = hoja.iloc[r + 1:]
+    return pd.DataFrame({campo: cuerpo.iloc[:, i].tolist() for campo, i in idx.items()})
+
+
+def leer_entrada(file_obj, inventario_obj=None):
+    """Devuelve (programación, inventario, avisos).
+
+    programación: DataFrame con horario, edificio, sala y (si viene) capacidad.
+    inventario:   DataFrame con edificio, sala, capacidad y tipo, o None. Puede
+                  venir en una hoja del mismo libro (sin columna de horario) o
+                  en un archivo aparte.
+    """
+    libro = pd.read_excel(file_obj, sheet_name=None, header=None)
+    programacion, inventario, avisos = None, None, []
+    for nombre, hoja in libro.items():
+        if programacion is None:
+            r, idx = _buscar_tabla(hoja, ("horario", "edificio", "sala"))
+            if r is not None:
+                programacion = _tabla(hoja, r, idx)
+                avisos.append(f"Programación leída de la hoja «{nombre}» (encabezado en la fila {r + 1}).")
+                continue
+        if inventario is None:
+            r, idx = _buscar_tabla(hoja, ("edificio", "sala", "capacidad"))
+            if r is not None and "horario" not in idx:
+                inventario = _tabla(hoja, r, idx)
+    if programacion is None:
+        hojas = ", ".join(f"«{n}»" for n in libro)
+        raise ValueError(
+            "No encontramos la tabla de programación. Debe tener columnas llamadas Horario, Edificio y Sala "
+            f"(y, si es posible, Capacidad Sala) en las primeras {FILAS_BUSQUEDA} filas de alguna hoja. "
+            f"Hojas revisadas: {hojas}."
+        )
+    if inventario_obj is not None:
+        for hoja in pd.read_excel(inventario_obj, sheet_name=None, header=None).values():
+            r, idx = _buscar_tabla(hoja, ("edificio", "sala", "capacidad"))
+            if r is not None:
+                inventario = _tabla(hoja, r, idx)
+                break
+        else:
+            raise ValueError("El inventario de salas debe tener columnas Edificio, Sala y Capacidad.")
+    if inventario is not None:
+        inventario = inventario[
+            inventario["edificio"].map(strip_invis).astype(bool) & inventario["sala"].map(strip_invis).astype(bool)
+        ]
+        avisos.append(f"Inventario de salas: {len(inventario)} salas.")
+    return programacion, inventario, avisos
+
+
+_INVALIDOS_HOJA = re.compile(r"[\\/*?:\[\]]")
+
+
+def nombre_hoja(base, usados):
+    """Nombre de hoja válido para Excel: 31 caracteres como máximo, sin caracteres prohibidos y único."""
+    limpio = _INVALIDOS_HOJA.sub("-", base).strip("'") or "Sala"
+    nombre, n = limpio[:31], 2
+    while nombre.lower() in usados:
+        sufijo = f"~{n}"
+        nombre, n = limpio[: 31 - len(sufijo)] + sufijo, n + 1
+    usados.add(nombre.lower())
+    return nombre
+
+
 # ===============================================================
 # FUNCIÓN PRINCIPAL - devuelve datos para web Y bytes del Excel
 # ===============================================================
-def procesar_archivo(file_obj):
+def procesar_archivo(file_obj, inventario_obj=None):
     """
     Recibe un file-like object (el upload de Django).
     Devuelve un dict con:
@@ -200,12 +301,7 @@ def procesar_archivo(file_obj):
       - excel_bytes:  BytesIO con el Excel generado
       - stats:        estadísticas generales
     """
-    df = pd.read_excel(file_obj, header=10)
-
-    required = ["Horario","Edificio","Sala","Capacidad Sala"]
-    missing = [c for c in required if c not in df.columns]
-    if missing:
-        raise ValueError(f"Faltan columnas: {missing}. Columnas encontradas: {list(df.columns)}")
+    df, inventario, avisos = leer_entrada(file_obj, inventario_obj)
 
     mod_ranges = build_mod_ranges()
     all_mods   = list(range(1, 21))
@@ -213,10 +309,10 @@ def procesar_archivo(file_obj):
     # Expandir 1 sala por fila
     rows = []
     for _, r in df.iterrows():
-        hs = split_slash(r.get("Horario",""))
-        es = split_slash(r.get("Edificio",""))
-        ss = split_slash(r.get("Sala",""))
-        cs = split_slash(r.get("Capacidad Sala",""))
+        hs = split_slash(r.get("horario",""))
+        es = split_slash(r.get("edificio",""))
+        ss = split_slash(r.get("sala",""))
+        cs = split_slash(r.get("capacidad",""))
         n  = max(len(hs), len(es), len(ss), len(cs), 0)
 
         def pick(lst, i):
@@ -241,7 +337,7 @@ def procesar_archivo(file_obj):
 
     df_rooms = pd.DataFrame(rows)
     if df_rooms.empty:
-        raise ValueError("No se pudo extraer ninguna sala. Revisa columnas Horario/Edificio/Sala/Capacidad Sala.")
+        raise ValueError("La tabla de programación no trae ninguna fila con horario, edificio y sala a la vez.")
 
     # Unir ocupación por sala
     occ_union = {}
@@ -254,6 +350,28 @@ def procesar_archivo(file_obj):
             meta[sk] = {"Edificio": row.Edificio, "Sala": row.Sala, "Capacidad": row.Capacidad}
         for d in DAYS:
             occ_union[sk][d] |= occ[d]
+
+    # Inventario: agrega las salas que no aparecen en la programación (libres todo
+    # el período) y completa o corrige la capacidad declarada.
+    if inventario is not None:
+        sin_uso = 0
+        for row in inventario.to_dict("records"):
+            e, s_ = strip_invis(row["edificio"]), strip_invis(row["sala"])
+            sk = f"{e}-{s_}"
+            cap = pd.to_numeric(strip_invis(row["capacidad"]), errors="coerce")
+            if sk not in occ_union:
+                occ_union[sk] = {d: set() for d in DAYS}
+                meta[sk] = {"Edificio": e, "Sala": s_, "Capacidad": cap}
+                sin_uso += 1
+            elif not pd.isna(cap):
+                meta[sk]["Capacidad"] = cap
+            if strip_invis(row.get("tipo", "")) and str(row.get("tipo")) != "nan":
+                meta[sk]["Tipo"] = strip_invis(row["tipo"])
+        if sin_uso:
+            avisos.append(f"{sin_uso} sala(s) del inventario no aparecen en la programación: quedan libres en todos los módulos.")
+    sin_cap = sum(1 for sk in meta if pd.isna(meta[sk]["Capacidad"]))
+    if sin_cap:
+        avisos.append(f"{sin_cap} sala(s) sin capacidad conocida: no se pueden filtrar por capacidad.")
 
     grids       = {sk: make_grid(mod_ranges, occ_union[sk]) for sk in occ_union}
     sorted_keys = sorted(grids.keys(), key=natural_key)
@@ -332,7 +450,10 @@ def procesar_archivo(file_obj):
                     used = occ_count.get(sk, 0)
                     pct  = int(round(occ_pct.get(sk, 0.0) * 100))
                     label = f"{sk} ({cap})" if cap else sk
-                    libres.append({"key": sk, "label": label, "color": room_color_map[sk]})
+                    cap_n = meta.get(sk, {}).get("Capacidad")
+                    libres.append({"key": sk, "label": label, "color": room_color_map[sk],
+                                   "cap": "" if cap_n is None or pd.isna(cap_n) else int(cap_n),
+                                   "ed": meta[sk]["Edificio"]})
             dias.append({"dia": d, "libres": libres})
         salas_libres_data.append({
             "num":     m,
@@ -418,9 +539,10 @@ def procesar_archivo(file_obj):
     ws_idx.set_column(0,0,18); ws_idx.set_column(1,2,10); ws_idx.set_column(3,6,12)
 
     # Hojas por sala
+    usados = {"heatmap_uso_por_edificio", "salas_libres_por_modulo", "indice"}
     for sk in sorted_keys:
         g  = grids[sk]
-        ws = wb.add_worksheet(sk[:31])
+        ws = wb.add_worksheet(nombre_hoja(sk, usados))
         for c,col in enumerate(g.columns): ws.write(0,c,col,fmt_hdr)
         ws.set_column(0,0,10); ws.set_column(1,1,16); ws.set_column(2,7,30)
         for rr in range(len(g)):
@@ -434,10 +556,31 @@ def procesar_archivo(file_obj):
     wb.close()
     excel_buf.seek(0)
 
+    total_slots = TOTAL_SLOTS * len(sorted_keys)
     stats = {
         "total_salas":    len(sorted_keys),
         "total_edificios": len(buildings_sorted),
         "total_registros": len(df_rooms),
+        "ocupacion_global": round(100 * sum(occ_count.values()) / total_slots, 1) if total_slots else 0.0,
+        "con_inventario": inventario is not None,
+    }
+
+    # Ocupación compacta para compartir con otras apps de la Suite (p. ej.
+    # Fechas de Exámenes): por sala, una máscara de 20 bits por día.
+    ocupacion = {
+        "modulos": [[hhmm_to_hhmm_colon(mod_ranges[m][0]), hhmm_to_hhmm_colon(mod_ranges[m][1])] for m in all_mods],
+        "dias": DAYS,
+        "salas": [
+            {
+                "k": sk,
+                "e": meta[sk]["Edificio"],
+                "s": meta[sk]["Sala"],
+                "c": None if pd.isna(meta[sk]["Capacidad"]) else int(meta[sk]["Capacidad"]),
+                **({"t": meta[sk]["Tipo"]} if meta[sk].get("Tipo") else {}),
+                "o": [sum(1 << (m - 1) for m in occ_union[sk][d]) for d in DAYS],
+            }
+            for sk in sorted_keys
+        ],
     }
 
     return {
@@ -447,4 +590,6 @@ def procesar_archivo(file_obj):
         "excel_bytes":       excel_buf,
         "stats":             stats,
         "days":              DAYS,
+        "avisos":            avisos,
+        "ocupacion":         ocupacion,
     }

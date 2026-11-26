@@ -1,9 +1,14 @@
 import base64
+import io
 import logging
 import zipfile
 
+import xlsxwriter
+
+from django.conf import settings
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render
+from django.utils import timezone
 
 from .procesador import procesar_archivo
 
@@ -20,17 +25,18 @@ def procesar(request):
         return JsonResponse({'error': 'Método no permitido'}, status=405)
 
     archivo = request.FILES.get('archivo')
+    inventario = request.FILES.get('inventario') or None
     if not archivo:
         return render(request, 'heatmap/home.html', {'error': 'No se recibió ningún archivo.'})
 
-    if not archivo.name.lower().endswith('.xlsx'):
-        return render(request, 'heatmap/home.html', {'error': 'Solo se aceptan archivos .xlsx'})
-
-    if archivo.size > TAMANO_MAXIMO:
-        return render(request, 'heatmap/home.html', {'error': 'El archivo supera el máximo de 20 MB.'})
+    for f in filter(None, (archivo, inventario)):
+        if not f.name.lower().endswith('.xlsx'):
+            return render(request, 'heatmap/home.html', {'error': f'Solo se aceptan archivos .xlsx («{f.name}»).'})
+        if f.size > TAMANO_MAXIMO:
+            return render(request, 'heatmap/home.html', {'error': f'«{f.name}» supera el máximo de 20 MB.'})
 
     try:
-        resultado = procesar_archivo(archivo)
+        resultado = procesar_archivo(archivo, inventario)
 
         # El Excel generado viaja en la propia página (enlace data:) en vez de
         # guardarse en sesión: así el servicio no guarda estado y puede correr
@@ -44,6 +50,16 @@ def procesar(request):
             'salas_libres_data': resultado['salas_libres_data'],
             'indice_data':       resultado['indice_data'],
             'stats':             resultado['stats'],
+            'avisos':            resultado['avisos'],
+            'ocupacion':         resultado['ocupacion'],
+            'inventario_nombre': inventario.name if inventario else '',
+            'en_suite':          settings.SUITE_MODE == 'suite',
+            'meta_analisis':     {
+                'archivo': archivo.name,
+                'inventario': inventario.name if inventario else '',
+                'generado': timezone.now().isoformat(timespec='seconds'),
+                'ocupacion_global': resultado['stats']['ocupacion_global'],
+            },
             'days':              resultado['days'],
             'nombre_archivo':    archivo.name,
             'excel_b64':         excel_b64,
@@ -76,3 +92,46 @@ def descargar_excel(request):
     )
     response['Content-Disposition'] = f'attachment; filename="{request.session.get("excel_nombre", "heatmap.xlsx")}"'
     return response
+
+
+PLANTILLAS = {
+    'programacion': (
+        'plantilla_programacion.xlsx',
+        'Programacion',
+        ['CÓDIGO', 'NRC', 'HORARIO', 'TIPO ACTIVIDAD', 'NOMBRE PROFESOR', 'SALA', 'EDIFICIO', 'CAPACIDAD SALA',
+         'VACANTES', 'INSCRITOS', 'NOMBRE ASIGNATURA'],
+        [['CINF201', 1001, '.Lu 0830 - 1010', 'TEO', 'Docente de ejemplo', '301', 'A1', 40, 35, 30,
+          'Estructuras de Datos'],
+         ['CINF201', 1002, '.Ma 1020 - 1200', 'LAB', 'Docente de ejemplo', 'LAB-2', 'A2', 25, 25, 22,
+          'Estructuras de Datos']],
+    ),
+    'inventario': (
+        'plantilla_inventario_salas.xlsx',
+        'Inventario',
+        ['EDIFICIO', 'SALA', 'CAPACIDAD', 'TIPO SALA'],
+        [['A1', '301', 40, 'Sala de clases'], ['A1', '302', 35, 'Sala de clases'], ['A2', 'LAB-2', 25, 'Laboratorio'],
+         ['B1', 'AUD-1', 120, 'Auditorio']],
+    ),
+}
+
+
+def plantilla(request, nombre):
+    """Plantillas .xlsx con el formato que lee la app (generadas al vuelo)."""
+    if nombre not in PLANTILLAS:
+        return HttpResponse('Plantilla no encontrada.', status=404)
+    archivo, hoja, columnas, ejemplo = PLANTILLAS[nombre]
+    buf = io.BytesIO()
+    wb = xlsxwriter.Workbook(buf, {'in_memory': True})
+    ws = wb.add_worksheet(hoja)
+    negrita = wb.add_format({'bold': True, 'bg_color': '#E8EFE9', 'border': 1})
+    for c, col in enumerate(columnas):
+        ws.write(0, c, col, negrita)
+        ws.set_column(c, c, max(12, len(col) + 4))
+    for r, fila in enumerate(ejemplo, start=1):
+        for c, v in enumerate(fila):
+            ws.write(r, c, v)
+    ws.freeze_panes(1, 0)
+    wb.close()
+    r = HttpResponse(buf.getvalue(), content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    r['Content-Disposition'] = f'attachment; filename="{archivo}"'
+    return r

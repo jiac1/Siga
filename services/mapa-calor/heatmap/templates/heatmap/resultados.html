@@ -56,6 +56,12 @@
     overflow-y: auto;
     padding: .2rem 0;
   }
+  .avisos { list-style:none; margin:0 0 1rem; padding:.7rem 1rem; background:var(--siga-info-bg,#EAF2FB);
+    border-radius:10px; font-size:.85rem; color:var(--siga-ink,#191B16); }
+  .avisos li + li { margin-top:.25rem; }
+  .compartir { margin:0 0 1rem; padding:.6rem 1rem; border-radius:10px; font-size:.85rem;
+    background:var(--siga-ok-bg,#E6F4EA); color:#1c6b3e; }
+  .compartir.err { background:var(--siga-warn-bg,#FDF3E1); color:#7a4b00; }
   .sala-chip {
     display: inline-block;
     padding: .15rem .5rem;
@@ -164,6 +170,13 @@
   </div>
 </div>
 
+{% if avisos %}
+<ul class="avisos" aria-label="Cómo se leyó el archivo">
+  {% for a in avisos %}<li>{{ a }}</li>{% endfor %}
+</ul>
+{% endif %}
+<p class="compartir" id="compartir" hidden role="status"></p>
+
 <!-- TABS -->
 <div class="tabs">
   <button class="tab-btn active" onclick="showTab('heatmap',this)">Mapa por edificio</button>
@@ -212,12 +225,19 @@
 <!-- TAB 2: SALAS LIBRES -->
 <div id="tab-libres" class="tab-panel">
   <div class="filter-row">
-    <span style="color:var(--muted);font-size:.85rem;">Módulo:</span>
+    <label for="filtro-modulo" style="color:var(--muted);font-size:.85rem;">Módulo</label>
     <select id="filtro-modulo" onchange="filtrarModulo()">
       <option value="">Todos</option>
       {% for mod in salas_libres_data %}
       <option value="mod-{{ mod.num }}">{{ mod.label }} · {{ mod.horario }}</option>
       {% endfor %}
+    </select>
+    <label for="filtro-cap" style="color:var(--muted);font-size:.85rem;">Capacidad mínima</label>
+    <input type="number" id="filtro-cap" min="0" step="5" placeholder="Ej.: 40" oninput="filtrarLibres()" style="width:110px">
+    <label for="filtro-ed-libres" style="color:var(--muted);font-size:.85rem;">Edificio</label>
+    <select id="filtro-ed-libres" onchange="filtrarLibres()">
+      <option value="">Todos</option>
+      {% for edificio in heatmap_data %}<option value="{{ edificio.edificio }}">{{ edificio.edificio }}</option>{% endfor %}
     </select>
   </div>
 
@@ -240,10 +260,9 @@
             <td>
               <div class="libres-cell">
                 {% for sala in dia.libres %}
-                <span class="sala-chip" style="background-color:{{ sala.color }};">{{ sala.label }}</span>
-                {% empty %}
-                <span style="color:var(--muted);font-size:.75rem;">—</span>
+                <span class="sala-chip" style="background-color:{{ sala.color }};" data-cap="{{ sala.cap }}" data-ed="{{ sala.ed }}">{{ sala.label }}</span>
                 {% endfor %}
+                <span class="sin-libres" style="color:var(--muted);font-size:.75rem;{% if dia.libres %}display:none{% endif %}">—</span>
               </div>
             </td>
             {% endfor %}
@@ -319,7 +338,31 @@
 {% endblock %}
 
 {% block scripts %}
+{{ ocupacion|json_script:"ocupacion-datos" }}
+{{ meta_analisis|json_script:"meta-analisis" }}
 <script>
+/* Comparte la ocupación con el resto de la Suite (p. ej. Fechas de Exámenes):
+   queda en la cuenta del usuario como el último análisis de salas. */
+{% if en_suite %}
+(async function () {
+  const aviso = document.getElementById('compartir');
+  const meta = JSON.parse(document.getElementById('meta-analisis').textContent);
+  const datos = Object.assign(JSON.parse(document.getElementById('ocupacion-datos').textContent), meta);
+  try {
+    const r = await fetch('/core/api/v1/espacio/estado/mapa-calor/ultimo', {
+      method: 'PUT', credentials: 'include',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ titulo: 'Salas · ' + meta.archivo, datos })
+    });
+    if (!r.ok) throw new Error(r.status);
+    aviso.textContent = 'Análisis guardado en tu cuenta: Fechas de Exámenes y las demás apps de la Suite pueden usar estas salas libres.';
+  } catch (e) {
+    aviso.textContent = 'No se pudo guardar el análisis en tu cuenta (' + e.message + '). Puedes seguir usando esta página y el Excel.';
+    aviso.classList.add('err');
+  }
+  aviso.hidden = false;
+})();
+{% endif %}
 function showTab(name, btn) {
   document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
@@ -331,6 +374,21 @@ function filtrarModulo() {
   const val = document.getElementById('filtro-modulo').value;
   document.querySelectorAll('.fila-modulo').forEach(row => {
     row.style.display = (!val || row.id === val) ? '' : 'none';
+  });
+}
+
+function filtrarLibres() {
+  const min = parseInt(document.getElementById('filtro-cap').value, 10) || 0;
+  const ed  = document.getElementById('filtro-ed-libres').value;
+  document.querySelectorAll('#tabla-libres .libres-cell').forEach(celda => {
+    let visibles = 0;
+    celda.querySelectorAll('.sala-chip').forEach(chip => {
+      const cap = parseInt(chip.dataset.cap, 10);
+      const ok = (!min || (!isNaN(cap) && cap >= min)) && (!ed || chip.dataset.ed === ed);
+      chip.style.display = ok ? '' : 'none';
+      if (ok) visibles++;
+    });
+    celda.querySelector('.sin-libres').style.display = visibles ? 'none' : '';
   });
 }
 
