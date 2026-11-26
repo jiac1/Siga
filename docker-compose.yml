@@ -101,6 +101,7 @@ services:
     restart: unless-stopped
     environment:
       SIGA_SUITE_URL: ${SIGA_SUITE_URL:-http://localhost:8080/}
+      SIGA_CONTACTO_EMAIL: ${SIGA_CONTACTO_EMAIL:-}   # destino del formulario «Solicitar demo»
     ports: ["127.0.0.1:8090:8080"]
 
 volumes:

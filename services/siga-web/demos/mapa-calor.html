@@ -78,7 +78,7 @@ const DAYNAMES={Lu:'Lunes',Ma:'Martes',Mi:'Miércoles',Ju:'Jueves',Vi:'Viernes',
 const NMOD=DATA.times.length, NDAY=DATA.days.length;
 let scope='Todos', sel={m:0,d:0};
 
-document.getElementById('sub').innerHTML='<b>'+DATA.campus+'</b> · Periodo '+DATA.periodo+' · '+DATA.totalRooms+' salas · 20 módulos × 6 días';
+document.getElementById('sub').innerHTML='<b>'+DATA.campus+'</b> · Periodo '+DATA.periodo+' · '+DATA.totalRooms+' salas · '+DATA.times.length+' módulos × '+DATA.days.length+' días';
 
 // building tabs
 const tabsEl=document.getElementById('tabs');

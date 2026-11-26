@@ -312,6 +312,8 @@
   .cok svg{width:24px;height:24px;stroke:#7fd3b6;flex-shrink:0;margin-top:2px}
   .cok b{display:block;font-size:16px;margin-bottom:3px}
   .cok span{font-size:13.5px;color:rgba(255,255,255,.8)}
+  .cok .cok-alt{display:block;margin-top:8px}
+  .cok .cok-alt a,.cok .cok-alt button{color:#fff;font:inherit;font-weight:600;text-decoration:underline;background:none;border:0;padding:0;cursor:pointer}
   @media(max-width:560px){.cform{grid-template-columns:1fr}}
 
   footer{padding:40px 0 54px}
@@ -646,7 +648,8 @@
       </form>
       <div class="cok" id="cok">
         <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M9 12l2 2 4-4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="9"/></svg>
-        <div><b>¡Gracias! Recibimos su solicitud.</b><span>Nos pondremos en contacto a la brevedad para coordinar una demostración con los datos de su institución.</span></div>
+        <div><b id="cok-titulo">Su solicitud está lista para enviarse.</b><span id="cok-texto">Abrimos su programa de correo con los datos del formulario: solo falta presionar «Enviar».</span>
+          <span class="cok-alt">¿No se abrió? <a id="cok-mailto" href="#">Abrir el correo</a> o <button type="button" id="cok-copiar">copiar la solicitud</button>.</span></div>
       </div>
     </div>
   </div>
@@ -863,11 +866,31 @@ window.addEventListener('message', function(e){
 (function(){
   var f=document.getElementById('cform');
   if(!f) return;
+  /* Sitio estático: no hay servidor que reciba el formulario. Se arma un
+     correo con los datos y se abre en el programa de correo del visitante,
+     dirigido a la dirección configurada (SIGA_CONTACTO_EMAIL -> config.js). */
   f.addEventListener('submit',function(e){
     e.preventDefault();
     if(!f.checkValidity()){f.reportValidity();return;}
+    var v=function(n){var el=f.elements[n];return el?String(el.value||'').trim():'';};
+    var cuerpo='Solicitud de demostración de SIGA\n\n'+
+      'Nombre: '+v('nombre')+'\nInstitución: '+v('inst')+'\nCorreo: '+v('email')+
+      (v('fono')?'\nTeléfono: '+v('fono'):'')+'\n\nMensaje:\n'+(v('msg')||'(sin mensaje)');
+    var destino=(window.SIGA_WEB&&window.SIGA_WEB.contacto)||'';
+    var asunto='Solicitud de demostración SIGA · '+v('inst');
+    var mailto='mailto:'+encodeURIComponent(destino)+'?subject='+encodeURIComponent(asunto)+'&body='+encodeURIComponent(cuerpo);
+    document.getElementById('cok-mailto').href=mailto;
+    document.getElementById('cok-copiar').onclick=function(){
+      var b=this;
+      try{navigator.clipboard.writeText((destino?'Para: '+destino+'\n':'')+'Asunto: '+asunto+'\n\n'+cuerpo).then(function(){b.textContent='¡copiada!';});}
+      catch(_e){b.textContent='no se pudo copiar';}
+    };
+    if(!destino){
+      document.getElementById('cok-texto').textContent='Abrimos su programa de correo con los datos del formulario. Indique el destinatario y presione «Enviar».';
+    }
     f.style.display='none';
     var ok=document.getElementById('cok'); if(ok) ok.classList.add('show');
+    window.location.href=mailto;
   });
 })();
 </script>
