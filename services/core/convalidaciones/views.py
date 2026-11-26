@@ -102,6 +102,7 @@ class ItemEstadoSerializer(serializers.Serializer):
 
 class EstadoSolicitudSerializer(serializers.Serializer):
     folio = serializers.CharField()
+    observaciones = serializers.CharField()
     estado = serializers.CharField()
     estado_texto = serializers.CharField()
     carrera_destino = serializers.CharField()
@@ -267,6 +268,7 @@ class EstadoSolicitudView(APIView):
                 "carrera_destino": sol.carrera_destino.nombre,
                 "creada_en": sol.creada_en,
                 "resumen": sol.resumen,
+                "observaciones": sol.observaciones if sol.estado == Solicitud.Estado.RESUELTA else "",
                 "items": [
                     {
                         "asignatura_origen": i.asignatura_origen_nombre,

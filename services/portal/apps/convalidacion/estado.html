@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Estado de mi solicitud · Convalidación · SIGA-DSS</title>
+<link rel="stylesheet" href="../../shared/tokens.css">
+<link rel="stylesheet" href="../../shared/suite-bar.css">
+<link rel="stylesheet" href="conval-suite.css">
+</head>
+<body>
+<script>window.SUITE_APP_DEPTH = 2;</script>
+<script src="../../shared/suite-config.js"></script>
+<script src="../../shared/auth.js"></script>
+<script src="../../shared/suite-bar.js" data-app="Convalidación"></script>
+
+<header class="cv-head">
+  <div class="cv-wrap">
+    <p class="cv-eyebrow"><a href="index.html">Convalidación</a> · Postulantes</p>
+    <h1>Estado de mi solicitud</h1>
+    <p class="cv-lede">Ingresa el folio que recibiste al enviar tu solicitud y el correo con que la registraste.</p>
+  </div>
+</header>
+
+<main id="contenido" class="cv-wrap">
+  <form class="cv-card cv-form" id="form" novalidate>
+    <div class="cv-campo">
+      <label for="folio">Folio</label>
+      <input id="folio" name="folio" autocomplete="off" placeholder="CV-1A2B3C4D" required
+             pattern="[Cc][Vv]-[0-9A-Fa-f]{8}" aria-describedby="folio-ayuda">
+      <small id="folio-ayuda">Aparece en el comprobante que te enviamos por correo.</small>
+    </div>
+    <div class="cv-campo">
+      <label for="correo">Correo</label>
+      <input id="correo" name="correo" type="email" autocomplete="email" required>
+    </div>
+    <button class="cv-btn" type="submit" id="btn">Consultar</button>
+    <p class="cv-error" id="error" role="alert"></p>
+  </form>
+
+  <section id="resultado" class="cv-card" hidden aria-live="polite"></section>
+</main>
+
+<footer class="cv-pie cv-wrap">El resultado de la pre-evaluación es orientativo. La resolución oficial corresponde a la Dirección de Carrera.</footer>
+
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[m]));
+  const API = (window.SUITE_CONFIG || {}).coreApi || "/core/api/v1";
+  const CLASE = { recibida: "info", en_revision: "warn", resuelta: "ok", descartada: "err" };
+  const DECISION = { "Convalidación aprobada": "ok", "Rechazada": "err", "Pendiente": "neutro" };
+
+  const q = new URLSearchParams(location.search);
+  if (q.get("folio")) $("folio").value = q.get("folio");
+  try { const p = JSON.parse(sessionStorage.getItem("postulante") || "null"); if (p && p.correo) $("correo").value = p.correo; } catch (e) { /* sin datos */ }
+
+  function pintar(s) {
+    const r = s.resumen;
+    $("resultado").hidden = false;
+    $("resultado").innerHTML = `
+      <div class="cv-res-head">
+        <div><p class="cv-mini">Folio</p><h2>${esc(s.folio)}</h2></div>
+        <span class="cv-badge ${CLASE[s.estado] || "neutro"}">${esc(s.estado_texto)}</span>
+      </div>
+      <p class="cv-sub">${esc(s.carrera_destino)} · enviada el ${new Date(s.creada_en).toLocaleDateString("es-CL", { day: "numeric", month: "long", year: "numeric" })}</p>
+      <div class="cv-stats">
+        <div><b>${r.total}</b><span>asignaturas</span></div>
+        <div><b>${r.aprobados}</b><span>convalidadas</span></div>
+        <div><b>${r.pendientes}</b><span>por revisar</span></div>
+      </div>
+      ${s.estado === "recibida" ? '<p class="cv-nota">Tu solicitud está en la bandeja de la Dirección de Carrera. Te avisaremos por correo cuando tenga resultado.</p>' : ""}
+      ${s.observaciones ? `<div class="cv-obs"><b>Observaciones de la Dirección de Carrera</b><p>${esc(s.observaciones)}</p></div>` : ""}
+      <table class="cv-tabla">
+        <caption class="cv-sr">Decisión por asignatura</caption>
+        <thead><tr><th scope="col">Asignatura de origen</th><th scope="col">Decisión</th><th scope="col">Asignatura UNAB</th></tr></thead>
+        <tbody>${s.items.map((i) => `<tr>
+          <td>${esc(i.asignatura_origen)}</td>
+          <td><span class="cv-badge ${DECISION[i.decision] || "neutro"}">${esc(i.decision)}</span></td>
+          <td>${i.asignatura_unab ? esc(i.asignatura_unab) : '<span class="cv-tenue">—</span>'}</td></tr>`).join("")}</tbody>
+      </table>`;
+    $("resultado").focus();
+  }
+
+  $("form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const folio = $("folio").value.trim().toUpperCase();
+    const correo = $("correo").value.trim();
+    $("error").textContent = "";
+    if (!/^CV-[0-9A-F]{8}$/.test(folio)) { $("error").textContent = "El folio tiene la forma CV- seguido de 8 caracteres (por ejemplo, CV-1A2B3C4D)."; $("folio").focus(); return; }
+    if (!$("correo").checkValidity()) { $("error").textContent = "Escribe un correo válido."; $("correo").focus(); return; }
+    const btn = $("btn"); btn.disabled = true; btn.innerHTML = '<span class="spin" aria-hidden="true"></span> Consultando…';
+    try {
+      const r = await fetch(`${API}/convalidaciones/solicitudes/${encodeURIComponent(folio)}?correo=${encodeURIComponent(correo)}`, { headers: { Accept: "application/json" } });
+      if (r.status === 404) throw new Error("No encontramos una solicitud con ese folio y correo. Revisa que coincidan con tu comprobante.");
+      if (r.status === 429) throw new Error("Hiciste muchas consultas seguidas. Espera un minuto e inténtalo de nuevo.");
+      if (!r.ok) throw new Error("No pudimos consultar en este momento. Inténtalo en unos minutos.");
+      pintar(await r.json());
+      history.replaceState(null, "", `?folio=${encodeURIComponent(folio)}`);
+    } catch (err) {
+      $("resultado").hidden = true;
+      $("error").textContent = err.message;
+    } finally {
+      btn.disabled = false; btn.textContent = "Consultar";
+    }
+  });
+  $("resultado").tabIndex = -1;
+})();
+</script>
+</body>
+</html>

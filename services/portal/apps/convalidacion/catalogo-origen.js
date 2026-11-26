@@ -201,7 +201,8 @@
         const datos = await r.json();
         if (!r.ok) throw new Error(datos.detail || JSON.stringify(datos));
         $("envioRes").innerHTML = `<div class="folio">Solicitud registrada · folio <b>${esc(datos.folio)}</b></div>
-          <p>Te enviamos un comprobante a ${esc(p.correo)}. La Dirección de Carrera revisará cada asignatura.</p>`;
+          <p>Te enviamos un comprobante a ${esc(p.correo)}. La Dirección de Carrera revisará cada asignatura.
+          <a href="estado.html?folio=${encodeURIComponent(datos.folio)}">Consultar el estado de la solicitud</a></p>`;
         btn.textContent = "Enviada";
       } catch (e) {
         console.error(e);

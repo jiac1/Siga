@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gestión de convalidaciones · Dirección de Carrera · SIGA-DSS</title>
+<link rel="stylesheet" href="../../shared/tokens.css">
+<link rel="stylesheet" href="../../shared/suite-bar.css">
+<link rel="stylesheet" href="conval-suite.css">
+</head>
+<body>
+<script>window.SUITE_APP_DEPTH = 2;</script>
+<script src="../../shared/suite-config.js"></script>
+<script src="../../shared/auth.js"></script>
+<script src="../../shared/suite-bar.js" data-app="Convalidación"></script>
+<script>SuiteAuth.requireLogin({ modulo: "convalidacion" });</script>
+
+<header class="cv-head">
+  <div class="cv-wrap">
+    <p class="cv-eyebrow"><a href="index.html">Convalidación</a> · Dirección de Carrera</p>
+    <h1>Gestión de convalidaciones</h1>
+    <p class="cv-lede">Revisa las solicitudes de los postulantes asignatura por asignatura y consulta la base de equivalencias: si una asignatura externa ya fue homologada, con qué asignatura UNAB y bajo qué criterio.</p>
+  </div>
+</header>
+
+<main id="contenido" class="cv-wrap">
+  <div class="cv-tabs" role="tablist" aria-label="Secciones">
+    <button class="cv-tab" role="tab" id="tab-bandeja" aria-controls="panel-bandeja" aria-selected="true">Bandeja de solicitudes</button>
+    <button class="cv-tab" role="tab" id="tab-base" aria-controls="panel-base" aria-selected="false" tabindex="-1">Base de equivalencias</button>
+  </div>
+
+  <p class="cv-error" id="error-global" role="alert"></p>
+
+  <!-- ── Bandeja ── -->
+  <section id="panel-bandeja" role="tabpanel" aria-labelledby="tab-bandeja">
+    <div id="vista-lista">
+      <div class="cv-filtros">
+        <div role="group" aria-label="Filtrar por estado" class="cv-filtros" id="chips" style="margin:0"></div>
+        <label class="cv-sr" for="buscar">Buscar solicitud</label>
+        <input class="cv-input" id="buscar" type="search" placeholder="Folio, nombre, RUT o correo" style="max-width:300px">
+      </div>
+      <div class="cv-lista" id="lista" aria-busy="true" aria-live="polite">
+        <div class="cv-estado-carga"><span class="spin" aria-hidden="true"></span> Cargando solicitudes…</div>
+      </div>
+    </div>
+    <div id="vista-detalle" hidden></div>
+  </section>
+
+  <!-- ── Base de equivalencias ── -->
+  <section id="panel-base" role="tabpanel" aria-labelledby="tab-base" hidden>
+    <form class="cv-card cv-form" id="form-base" novalidate>
+      <div class="cv-campo">
+        <label for="q">Código o nombre de la asignatura de origen</label>
+        <input id="q" autocomplete="off" placeholder="Ej.: MA1001 o Cálculo" required minlength="2">
+      </div>
+      <div class="cv-campo">
+        <label for="destino">Carrera UNAB de destino</label>
+        <select id="destino"><option value="">Todas (sin sugerencia automática)</option></select>
+      </div>
+      <button class="cv-btn" type="submit">Buscar</button>
+      <p class="cv-error" id="error-base" role="alert"></p>
+    </form>
+    <div id="resultados-base" aria-live="polite"></div>
+  </section>
+</main>
+
+<footer class="cv-pie cv-wrap">Cada decisión queda registrada con su autor, fecha y criterio, y se usa como precedente para los próximos postulantes.</footer>
+
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[m]));
+  const API = (window.SUITE_CONFIG || {}).coreApi || "/core/api/v1";
+  const ESTADOS = [["recibida", "Recibidas", "info"], ["en_revision", "En revisión", "warn"], ["resuelta", "Resueltas", "ok"], ["descartada", "Descartadas", "err"], ["", "Todas", "neutro"]];
+  const CLASE = Object.fromEntries(ESTADOS.map(([e, , c]) => [e, c]));
+  const VEREDICTO = { firmado: "Firma digital válida", firmado_revisar: "Firmado, revisar", sospechoso: "Sospechoso", sin_firma: "Sin firma digital" };
+  const SUG = { convalidable: "ok", revision: "warn", sin_coincidencia: "neutro", no_aprobada: "err" };
+  const fecha = (d) => d ? new Date(d).toLocaleDateString("es-CL", { day: "numeric", month: "short", year: "numeric" }) : "";
+  let filtro = "recibida", texto = "", detalle = null;
+
+  async function api(ruta, opciones) {
+    const r = await fetch(API + ruta, Object.assign({ credentials: "include", headers: { Accept: "application/json", "Content-Type": "application/json" } }, opciones));
+    let datos = null;
+    try { datos = await r.json(); } catch (e) { /* sin cuerpo */ }
+    if (!r.ok) {
+      const msg = (datos && (datos.detail || Object.values(datos).flat()[0])) || "No se pudo completar la operación.";
+      const err = new Error(r.status === 403 ? "Esta sección es solo para el personal de la Dirección de Carrera de la institución." : msg);
+      err.status = r.status;
+      throw err;
+    }
+    return datos;
+  }
+  function errorGlobal(e) { $("error-global").textContent = e ? e.message : ""; }
+
+  // ── Pestañas (patrón ARIA con flechas) ──
+  const tabs = [$("tab-bandeja"), $("tab-base")];
+  function elegirTab(t) {
+    tabs.forEach((x) => {
+      const sel = x === t;
+      x.setAttribute("aria-selected", sel); x.tabIndex = sel ? 0 : -1;
+      $(x.getAttribute("aria-controls")).hidden = !sel;
+    });
+    t.focus();
+  }
+  tabs.forEach((t, i) => {
+    t.addEventListener("click", () => elegirTab(t));
+    t.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight" || e.key === "ArrowLeft") elegirTab(tabs[(i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length]);
+    });
+  });
+
+  // ── Bandeja ──
+  async function cargarLista() {
+    const lista = $("lista");
+    lista.setAttribute("aria-busy", "true");
+    try {
+      const p = new URLSearchParams();
+      if (filtro) p.set("estado", filtro);
+      if (texto) p.set("q", texto);
+      const d = await api("/convalidaciones/gestion/solicitudes?" + p);
+      errorGlobal(null);
+      $("chips").innerHTML = ESTADOS.map(([e, nombre]) => {
+        const n = e ? d.totales[e] : Object.values(d.totales).reduce((a, b) => a + b, 0);
+        return `<button type="button" class="cv-chip" data-estado="${e}" aria-pressed="${e === filtro}">${nombre} <b>${n}</b></button>`;
+      }).join("");
+      lista.innerHTML = d.solicitudes.length ? d.solicitudes.map((s) => `
+        <button type="button" class="cv-fila" data-folio="${esc(s.folio)}">
+          <span class="folio">${esc(s.folio)}</span>
+          <span class="quien"><b>${esc(s.postulante)}</b><span>${esc(s.carrera_destino)}${s.origen ? " · desde " + esc(s.origen) : ""}</span></span>
+          <span class="cv-tenue">${s.resumen.aprobados}/${s.resumen.total} aprobadas · ${fecha(s.creada_en)}</span>
+          <span class="cv-badge ${CLASE[s.estado]}">${esc(s.estado_texto)}</span>
+        </button>`).join("")
+        : `<div class="cv-vacio"><b>No hay solicitudes ${filtro ? "en este estado" : ""}</b>${texto ? "Prueba con otra búsqueda." : "Las nuevas solicitudes de los postulantes aparecerán aquí."}</div>`;
+    } catch (e) {
+      lista.innerHTML = "";
+      errorGlobal(e);
+    } finally {
+      lista.setAttribute("aria-busy", "false");
+    }
+  }
+  $("chips").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-estado]");
+    if (!b) return;
+    filtro = b.dataset.estado; cargarLista();
+  });
+  let tBuscar;
+  $("buscar").addEventListener("input", () => { clearTimeout(tBuscar); tBuscar = setTimeout(() => { texto = $("buscar").value.trim(); cargarLista(); }, 300); });
+  $("lista").addEventListener("click", (e) => { const f = e.target.closest("[data-folio]"); if (f) abrir(f.dataset.folio); });
+
+  // ── Detalle de una solicitud ──
+  async function abrir(folio) {
+    try {
+      detalle = await api("/convalidaciones/gestion/solicitudes/" + encodeURIComponent(folio));
+      errorGlobal(null);
+      pintarDetalle();
+      $("vista-lista").hidden = true; $("vista-detalle").hidden = false;
+      $("det-titulo").focus();
+      history.replaceState(null, "", "?folio=" + encodeURIComponent(folio));
+    } catch (e) { errorGlobal(e); }
+  }
+  function volver() {
+    $("vista-detalle").hidden = true; $("vista-lista").hidden = false; detalle = null;
+    history.replaceState(null, "", location.pathname);
+    cargarLista();
+  }
+
+  function opcionesDestino(seleccionado) {
+    let sem = null, html = "";
+    for (const a of detalle.asignaturas_destino) {
+      if (a.semestre !== sem) { if (sem !== null) html += "</optgroup>"; sem = a.semestre; html += `<optgroup label="Semestre ${sem}">`; }
+      html += `<option value="${a.id}"${a.id === seleccionado ? " selected" : ""}>${esc(a.codigo ? a.codigo + " · " : "")}${esc(a.nombre)}</option>`;
+    }
+    return html + (sem !== null ? "</optgroup>" : "");
+  }
+
+  function pintarItem(i) {
+    const cerrada = detalle.estado === "resuelta" || detalle.estado === "descartada";
+    const sel = (i.final || i.sugerida || {}).id;
+    const nota = i.nota != null ? `nota ${i.nota.toFixed(1)}` : "sin nota";
+    const enOrigen = i.aprobada_en_origen === false ? " · <b>reprobada en origen</b>" : i.aprobada_en_origen ? " · aprobada en origen" : "";
+    const sugerida = i.sugerida
+      ? `Sugerencia: <b>${esc(i.sugerida.nombre)}</b> (${i.fuente_sugerencia === "precedente" ? "precedente aprobado" : "similitud " + Math.round((i.puntaje || 0) * 100) + "%"})`
+      : "Sin asignatura sugerida";
+    return `<article class="cv-item ${i.decision}" id="item-${i.id}">
+      <div class="cv-res-head">
+        <h4>${esc(i.asignatura_origen)}</h4>
+        <span class="cv-badge ${SUG[i.estado_sugerido] || "neutro"}">${esc(i.estado_sugerido_texto)}</span>
+      </div>
+      <p class="meta">${nota}${enOrigen}${i.origen_catalogo ? " · catálogo " + esc(i.origen_catalogo.universidad) : ""} · ${sugerida}</p>
+      ${cerrada ? `<p><b>${i.decision === "aprobada" ? "Convalidada con " + esc((i.final || {}).nombre) : i.decision === "rechazada" ? "No convalidada" : "Sin decisión"}</b></p>` : `
+      <div class="decidir">
+        <div class="cv-campo">
+          <label for="dest-${i.id}">Asignatura UNAB</label>
+          <select id="dest-${i.id}"><option value="">— Elige una asignatura —</option>${opcionesDestino(sel)}</select>
+        </div>
+        <div class="cv-acciones" role="group" aria-label="Decisión para ${esc(i.asignatura_origen)}">
+          <button type="button" class="cv-btn chico" data-item="${i.id}" data-decision="aprobada" aria-pressed="${i.decision === "aprobada"}">Aprobar</button>
+          <button type="button" class="cv-btn chico peligro" data-item="${i.id}" data-decision="rechazada" aria-pressed="${i.decision === "rechazada"}">Rechazar</button>
+          ${i.decision !== "pendiente" ? `<button type="button" class="cv-btn chico sec" data-item="${i.id}" data-decision="pendiente">Deshacer</button>` : ""}
+        </div>
+      </div>`}
+    </article>`;
+  }
+
+  function pintarDetalle() {
+    const d = detalle, r = d.resumen;
+    const cerrada = d.estado === "resuelta" || d.estado === "descartada";
+    const cert = d.certificado_verificacion || {};
+    $("vista-detalle").innerHTML = `
+      <button type="button" class="cv-volver" id="volver">← Volver a la bandeja</button>
+      <section class="cv-card">
+        <div class="cv-res-head">
+          <div><p class="cv-mini">Solicitud ${esc(d.folio)}</p><h2 id="det-titulo" tabindex="-1" style="font-family:var(--siga-font)">${esc(d.postulante)}</h2></div>
+          <span class="cv-badge ${CLASE[d.estado]}">${esc(d.estado_texto)}</span>
+        </div>
+        <div class="cv-grid2" style="margin-top:12px">
+          <div class="cv-dato"><small>Carrera de destino</small>${esc(d.carrera_destino)}</div>
+          <div class="cv-dato"><small>Origen</small>${esc(d.origen || "No indicado")}</div>
+          <div class="cv-dato"><small>Documento</small>${esc(d.postulante_detalle.documento)}</div>
+          <div class="cv-dato"><small>Contacto</small>${esc(d.postulante_detalle.correo)}${d.postulante_detalle.telefono ? " · " + esc(d.postulante_detalle.telefono) : ""}</div>
+          <div class="cv-dato"><small>Recibida</small>${fecha(d.creada_en)}</div>
+          <div class="cv-dato"><small>Certificado de notas</small>${cert.veredicto ? esc(VEREDICTO[cert.veredicto] || cert.veredicto) + (cert.inst && cert.inst.nombre ? " · " + esc(cert.inst.nombre) : "") + (cert.flags && cert.flags.length ? ` · ${cert.flags.length} alerta(s)` : "") : "No adjuntó certificado"}</div>
+        </div>
+      </section>
+      <section class="cv-card">
+        <div class="cv-res-head" style="margin-bottom:12px">
+          <h3 style="margin:0">Asignaturas <span class="cv-tenue" id="det-resumen">${r.aprobados} aprobadas · ${r.pendientes} pendientes de ${r.total}</span></h3>
+          ${cerrada ? "" : `<button type="button" class="cv-btn sec chico" id="aceptar">Aprobar sugerencias «Convalidable»</button>`}
+        </div>
+        <p class="cv-error" id="error-items" role="alert"></p>
+        <div id="items">${d.items.map(pintarItem).join("")}</div>
+      </section>
+      <section class="cv-card">
+        <h3 style="margin-top:0">${cerrada ? "Resolución" : "Resolver solicitud"}</h3>
+        ${cerrada ? `<p>${d.observaciones ? esc(d.observaciones) : '<span class="cv-tenue">Sin observaciones.</span>'}</p>` : `
+        <div class="cv-campo">
+          <label for="obs">Observaciones para el postulante</label>
+          <textarea id="obs" rows="3" maxlength="4000">${esc(d.observaciones)}</textarea>
+        </div>
+        <p class="cv-error" id="error-resolver" role="alert"></p>
+        <div class="cv-acciones" style="margin-top:12px">
+          <button type="button" class="cv-btn" id="resolver">Resolver y avisar al postulante</button>
+          <button type="button" class="cv-btn peligro" id="descartar">Descartar solicitud</button>
+        </div>`}
+      </section>`;
+    $("volver").addEventListener("click", volver);
+    if (cerrada) return;
+    $("items").addEventListener("click", decidir);
+    $("aceptar").addEventListener("click", async () => {
+      try {
+        const res = await api(`/convalidaciones/gestion/solicitudes/${d.folio}/aceptar-sugeridas`, { method: "POST" });
+        detalle = await api("/convalidaciones/gestion/solicitudes/" + d.folio);
+        pintarDetalle();
+        $("error-items").textContent = res.aprobados ? "" : "No había sugerencias «Convalidable» pendientes.";
+      } catch (e) { $("error-items").textContent = e.message; }
+    });
+    $("resolver").addEventListener("click", () => resolver("resuelta"));
+    $("descartar").addEventListener("click", () => {
+      if (confirm("¿Descartar la solicitud " + d.folio + "? Se avisará al postulante.")) resolver("descartada");
+    });
+  }
+
+  async function decidir(e) {
+    const b = e.target.closest("[data-decision]");
+    if (!b) return;
+    const id = Number(b.dataset.item), decision = b.dataset.decision;
+    const cuerpo = { decision };
+    if (decision === "aprobada") {
+      const v = $("dest-" + id).value;
+      if (!v) { $("error-items").textContent = "Elige la asignatura UNAB antes de aprobar."; $("dest-" + id).focus(); return; }
+      cuerpo.asignatura_destino_final = Number(v);
+    }
+    b.disabled = true;
+    try {
+      const res = await api(`/convalidaciones/gestion/solicitudes/${detalle.folio}/items/${id}`, { method: "POST", body: JSON.stringify(cuerpo) });
+      const it = detalle.items.find((x) => x.id === id);
+      it.decision = res.decision; it.final = res.final;
+      detalle.resumen = res.resumen;
+      if (detalle.estado === "recibida") { detalle.estado = "en_revision"; detalle.estado_texto = "En revisión"; }
+      $("error-items").textContent = "";
+      $("item-" + id).outerHTML = pintarItem(it);
+      $("det-resumen").textContent = `${res.resumen.aprobados} aprobadas · ${res.resumen.pendientes} pendientes de ${res.resumen.total}`;
+      const nuevo = document.querySelector(`#item-${id} [data-decision="${decision === "pendiente" ? "aprobada" : decision}"]`);
+      if (nuevo) nuevo.focus();
+    } catch (err) { $("error-items").textContent = err.message; b.disabled = false; }
+  }
+
+  async function resolver(estado) {
+    try {
+      await api(`/convalidaciones/gestion/solicitudes/${detalle.folio}/resolver`, { method: "POST", body: JSON.stringify({ estado, observaciones: $("obs").value }) });
+      detalle = await api("/convalidaciones/gestion/solicitudes/" + detalle.folio);
+      pintarDetalle();
+      $("det-titulo").focus();
+    } catch (e) { $("error-resolver").textContent = e.message; }
+  }
+
+  // ── Base de equivalencias ──
+  let ultimaBusqueda = null;
+  async function cargarCarreras() {
+    try {
+      const unis = await api("/catalogo/unab");
+      const carreras = unis.flatMap((u) => u.carreras);
+      $("destino").insertAdjacentHTML("beforeend", carreras.map((c) => `<option value="${esc(c.slug)}">${esc(c.nombre)}</option>`).join(""));
+    } catch (e) { /* el buscador funciona sin filtro de carrera */ }
+  }
+
+  function pintarEquivalencia(e) {
+    return `<div class="cv-eq">
+      <span class="cv-badge ${e.estado === "aprobada" ? "ok" : e.estado === "rechazada" ? "err" : "neutro"}">${esc(e.estado_texto)}</span>
+      → <b>${esc(e.destino.codigo ? e.destino.codigo + " · " : "")}${esc(e.destino.nombre)}</b> <span class="cv-tenue">(${esc(e.destino.carrera)})</span>
+      <div class="cv-tenue" style="margin-top:4px">Criterio: ${esc(e.criterio || "—")}${e.decidida_por ? " · " + esc(e.decidida_por) : ""}${e.decidida_en ? " · " + fecha(e.decidida_en) : ""}</div>
+    </div>`;
+  }
+
+  function pintarBase(d) {
+    const cont = $("resultados-base");
+    if (!d.asignaturas.length) {
+      cont.innerHTML = `<div class="cv-card cv-vacio"><b>No hay asignaturas de origen que coincidan con «${esc(d.q)}»</b>Busca por el código exacto (por ejemplo, MA1001) o por parte del nombre.</div>`;
+      return;
+    }
+    const destinoSlug = $("destino").value;
+    cont.innerHTML = d.asignaturas.map((f) => {
+      const o = f.origen;
+      const aprobada = f.equivalencias.find((e) => e.estado === "aprobada");
+      const veredicto = aprobada
+        ? `<span class="cv-badge ok">Ya homologada</span>`
+        : f.equivalencias.length ? `<span class="cv-badge err">Sin homologación vigente</span>` : `<span class="cv-badge neutro">Sin precedentes</span>`;
+      const sug = f.sugerencia ? `<div class="cv-sugerencia">Sugerencia automática (no es una decisión): <b>${esc(f.sugerencia.nombre)}</b> · similitud ${Math.round(f.sugerencia.score * 100)}%</div>` : "";
+      return `<article class="cv-card">
+        <div class="cv-res-head">
+          <div><p class="cv-mini">${esc(o.universidad)} · ${esc(o.carrera)}</p>
+          <h3 style="margin:2px 0 0">${o.codigo ? `<span style="font-family:var(--siga-mono)">${esc(o.codigo)}</span> · ` : ""}${esc(o.nombre)}</h3></div>
+          ${veredicto}
+        </div>
+        ${f.equivalencias.map(pintarEquivalencia).join("")}
+        ${sug}
+        ${destinoSlug ? `<details style="margin-top:12px"><summary style="cursor:pointer;font-weight:700;color:var(--siga-brand)">Registrar o corregir equivalencia</summary>
+          <form class="cv-registrar" data-origen="${o.id}" novalidate>
+            <div class="cv-campo"><label for="rd-${o.id}">Asignatura UNAB</label><select id="rd-${o.id}" required data-sugerida="${f.sugerencia && f.sugerencia.destino_id || ""}"><option value="">Cargando…</option></select></div>
+            <div class="cv-campo"><label for="re-${o.id}">Decisión</label><select id="re-${o.id}"><option value="aprobada">Aprobada</option><option value="rechazada">Rechazada</option></select></div>
+            <div class="cv-campo"><label for="rc-${o.id}">Criterio</label><input id="rc-${o.id}" required maxlength="300" placeholder="Ej.: contenidos y créditos equivalentes"></div>
+            <button class="cv-btn" type="submit">Guardar</button>
+            <p class="cv-error" role="alert"></p>
+          </form></details>` : ""}
+      </article>`;
+    }).join("");
+  }
+
+  const cacheCarrera = {};
+  async function asignaturasDe(slug) {
+    if (!cacheCarrera[slug]) {
+      const c = await api("/catalogo/carreras/" + encodeURIComponent(slug));
+      cacheCarrera[slug] = c.semestres.flatMap((s) => s.asignaturas.filter((a) => !a.generica).map((a) => Object.assign({ semestre: s.numero }, a)));
+    }
+    return cacheCarrera[slug];
+  }
+
+  $("resultados-base").addEventListener("toggle", async (e) => {
+    const det = e.target;
+    if (!det.open) return;
+    const sel = det.querySelector("select[required]");
+    if (sel.dataset.cargado) return;
+    try {
+      const lista = await asignaturasDe($("destino").value);
+      sel.innerHTML = '<option value="">— Elige una asignatura —</option>' + lista.map((a) =>
+        `<option value="${a.id}"${String(a.id) === sel.dataset.sugerida ? " selected" : ""}>S${a.semestre} · ${esc(a.codigo ? a.codigo + " · " : "")}${esc(a.nombre)}</option>`).join("");
+      sel.dataset.cargado = "1";
+    } catch (err) { sel.innerHTML = '<option value="">No se pudo cargar</option>'; }
+  }, true);
+
+  $("resultados-base").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const f = e.target, id = f.dataset.origen, error = f.querySelector(".cv-error");
+    const destino = $("rd-" + id).value, criterio = $("rc-" + id).value.trim();
+    if (!destino) { error.textContent = "Elige la asignatura UNAB."; return; }
+    if (!criterio) { error.textContent = "Escribe el criterio de la decisión."; $("rc-" + id).focus(); return; }
+    try {
+      await api("/convalidaciones/equivalencias/registrar", { method: "POST", body: JSON.stringify({ origen: Number(id), destino: Number(destino), estado: $("re-" + id).value, criterio }) });
+      await buscar(ultimaBusqueda);
+    } catch (err) { error.textContent = err.message; }
+  });
+
+  async function buscar(q) {
+    ultimaBusqueda = q;
+    const cont = $("resultados-base");
+    cont.setAttribute("aria-busy", "true");
+    cont.innerHTML = '<div class="cv-estado-carga"><span class="spin" aria-hidden="true"></span> Buscando…</div>';
+    try {
+      const p = new URLSearchParams({ q });
+      if ($("destino").value) p.set("carrera_destino", $("destino").value);
+      pintarBase(await api("/convalidaciones/equivalencias?" + p));
+      $("error-base").textContent = "";
+    } catch (e) { cont.innerHTML = ""; $("error-base").textContent = e.message; }
+    finally { cont.setAttribute("aria-busy", "false"); }
+  }
+  $("form-base").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const q = $("q").value.trim();
+    if (q.length < 2) { $("error-base").textContent = "Escribe al menos 2 caracteres."; $("q").focus(); return; }
+    buscar(q);
+  });
+
+  SuiteAuth.ready.then(({ usuario }) => {
+    if (!usuario) return;
+    cargarLista();
+    cargarCarreras();
+    const folio = new URLSearchParams(location.search).get("folio");
+    if (folio) abrir(folio);
+  });
+})();
+</script>
+</body>
+</html>

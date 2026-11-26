@@ -12,6 +12,8 @@ SUITE = {
     "convalidacion-portada": "/apps/convalidacion/index.html",
     "convalidacion-asistente": "/apps/convalidacion/convalidacion.html",
     "convalidacion-malla": "/apps/convalidacion/malla.html",
+    "convalidacion-estado": "/apps/convalidacion/estado.html",
+    "convalidacion-gestion": "/apps/convalidacion/gestion.html",
     "mapa-calor": "/mapa-calor/",
     "estres-malla": "/estres-malla/",
 }
