@@ -25,3 +25,12 @@ def crear_usuario(db):
         )
 
     return _crear
+
+
+@pytest.fixture(autouse=True)
+def _limites_de_frecuencia_limpios():
+    """Cada prueba parte sin intentos acumulados (los límites de DRF viven en el caché)."""
+    from django.core.cache import cache
+
+    cache.clear()
+    yield

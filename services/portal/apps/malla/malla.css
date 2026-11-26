@@ -245,3 +245,12 @@
   .dw-aprob:hover{background:var(--t)}
   .dw-aprob.is-done{background:#16a34a;border-color:#16a34a;color:#fff}
   .dw-aprob.is-done:hover{background:#15803d}
+
+  /* dónde quedó guardado el avance */
+  .prog-sync{font-size:12px;font-weight:600;color:var(--siga-ink-2,#5B5E56);white-space:nowrap}
+  .prog-sync.ok{color:var(--siga-brand,#1D6B55)}
+  .prog-sync.local{color:var(--siga-warn,#8a5a00)}
+  .prog-sync.err{color:var(--siga-err,#C73C2E)}
+  @media(max-width:640px){.prog-sync{order:3;width:100%}}
+  .dw-nota{margin-top:10px;font-size:12.5px;line-height:1.45;color:#7a4b00;background:var(--siga-warn-bg,#FBF3E1);
+    border:1px solid #efd9a7;border-radius:9px;padding:9px 11px}

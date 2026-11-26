@@ -149,52 +149,13 @@
     *{animation:none!important;transition:none!important;scroll-behavior:auto!important}
   }
 
-  /* ---------- Banner de inscripción (cinta animada) ---------- */
-  .aviso-wrap{
-    background:linear-gradient(100deg,var(--red) 0%,var(--siga-brand-hover,#b81c22) 100%);
-    position:relative; overflow:hidden;
-  }
-  .aviso{
-    max-width:1180px;margin:0 auto;padding:11px 0;
-    display:flex;align-items:center;gap:14px;
-  }
-  .aviso-icon{
-    flex:none;width:30px;height:30px;border-radius:8px;margin-left:clamp(16px,4vw,40px);
-    background:rgba(255,255,255,.16);color:#fff;
-    display:flex;align-items:center;justify-content:center
-  }
-  .marquee{
-    flex:1;overflow:hidden;position:relative;
-    -webkit-mask-image:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent);
-    mask-image:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent);
-  }
-  .marquee-track{
-    display:flex;align-items:center;gap:56px;white-space:nowrap;width:max-content;
-    animation:marquee 22s linear infinite;
-  }
-  .aviso-wrap:hover .marquee-track{animation-play-state:paused}
-  .marquee-item{display:inline-flex;align-items:center;gap:10px;font-size:13px;color:#fdeaea}
-  .marquee-item b{color:#fff;font-weight:700}
-  .marquee-item .aviso-fecha{
-    display:inline-flex;align-items:center;gap:6px;
-    font-size:12.5px;font-weight:700;color:var(--red);
-    background:#fff;padding:4px 11px;border-radius:20px;white-space:nowrap
-  }
-  @keyframes marquee{
-    from{transform:translateX(0)}
-    to{transform:translateX(-50%)}
-  }
-  .aviso-close{
-    flex:none;width:26px;height:26px;border-radius:50%;border:0;cursor:pointer;
-    background:rgba(255,255,255,.14);color:#fff;margin-right:clamp(16px,4vw,40px);
-    display:flex;align-items:center;justify-content:center;
-    transition:background .15s ease
-  }
-  .aviso-close:hover{background:rgba(255,255,255,.26)}
-  .aviso-wrap[data-hidden="true"]{display:none}
-  @media(prefers-reduced-motion:reduce){
-    .marquee-track{animation:none;gap:0}
-  }
+  /* avance del estudiante en la tarjeta de su carrera */
+  .avance{margin-top:14px;display:flex;align-items:center;gap:10px;font-size:12px;font-weight:600;color:var(--siga-brand,#1D6B55)}
+  .avance .barra{flex:1;height:6px;border-radius:99px;background:var(--siga-brand-soft,#E7F1EC);overflow:hidden}
+  .avance .barra i{display:block;height:100%;background:var(--siga-brand,#1D6B55);border-radius:99px}
+  .card.skel{min-height:230px;background:linear-gradient(90deg,var(--surface) 0%,var(--surface-2) 50%,var(--surface) 100%);
+    background-size:200% 100%;animation:skel 1.2s ease-in-out infinite}
+  @keyframes skel{0%{background-position:100% 0}100%{background-position:-100% 0}}
 
 </style>
 <link rel="stylesheet" href="../../shared/tokens.css">
@@ -206,6 +167,7 @@
 <script>window.SUITE_APP_DEPTH = 2;</script>
 <script src="../../shared/suite-config.js"></script>
 <script src="../../shared/auth.js"></script>
+<script src="../../shared/espacio.js"></script>
 <script>SuiteAuth.requireLogin({modulo: "malla"});</script>
 <script src="../../shared/suite-bar.js" data-app="Malla curricular"></script>
 
@@ -215,41 +177,12 @@
     <h1>Mallas interactivas</h1>
     <p class="lede">Elige tu carrera para abrir su malla: explora prerrequisitos, áreas de formación y marca tu avance.</p>
     <div class="stats">
-      <div class="stat"><b>10</b><span>Carreras</span></div>
-      <div class="stat"><b>486</b><span>Asignaturas</span></div>
-      <div class="stat"><b>10</b><span>Planes vigentes</span></div>
+      <div class="stat"><b id="st-carreras">—</b><span>Carreras</span></div>
+      <div class="stat"><b id="st-asig">—</b><span>Asignaturas</span></div>
+      <div class="stat"><b id="st-planes">—</b><span>Planes vigentes</span></div>
     </div>
   </div>
 </header>
-
-<div class="aviso-wrap" id="aviso">
-  <div class="aviso">
-    <div class="aviso-icon" aria-hidden="true">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
-    </div>
-    <div class="marquee">
-      <div class="marquee-track">
-        <span class="marquee-item">
-          <b>Inscripción de asignaturas vía web</b>, alumnos antiguos y nuevos (por prelación académica).
-          <span class="aviso-fecha">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-            Ver fechas en el calendario académico
-          </span>
-        </span>
-        <span class="marquee-item">
-          <b>Inscripción de asignaturas vía web</b>, alumnos antiguos y nuevos (por prelación académica).
-          <span class="aviso-fecha">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-            Ver fechas en el calendario académico
-          </span>
-        </span>
-      </div>
-    </div>
-    <button class="aviso-close" id="avisoClose" aria-label="Cerrar aviso" title="Cerrar">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
-    </button>
-  </div>
-</div>
 
 <div class="toolbar-wrap">
   <div class="toolbar">
@@ -257,12 +190,12 @@
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>
       <input id="q" type="search" placeholder="Buscar carrera…" autocomplete="off" aria-label="Buscar carrera">
     </label>
-    <span class="count" id="count">10 carreras</span>
+    <span class="count" id="count" role="status" aria-live="polite"></span>
   </div>
 </div>
 
 <main>
-  <div class="grid" id="grid"></div>
+  <div class="grid" id="grid" aria-busy="true"><div class="card skel" aria-hidden="true"></div><div class="card skel" aria-hidden="true"></div><div class="card skel" aria-hidden="true"></div></div>
 </main>
 
 <footer>
@@ -273,217 +206,93 @@
 </footer>
 
 <script>
-const CAREERS = [
-  {
-    name:"Ingeniería en Automatización y Robótica",
-    grado:"Ingeniero(a) en Automatización y Robótica",
-    href:"ver.html?c=automatizacion-robotica",
-    badge:"DUN 14-2022", regimen:"Semestral",
-    cursos:43, periodos:"8 sem", periodoLbl:"Semestres", creditos:240, credLbl:"Créditos SCT",
-    keywords:"automatizacion robotica control mecatronica",
-    areas:[
-      ["#2563eb","Matemáticas"],["#0891b2","Ciencias Físicas"],
-      ["#16a34a","Control y Automatización"],["#dc2626","Sistemas Electrónicos y de Potencia"],
-      ["#ea580c","Mecatrónica Industrial"],["#7c3aed","Transformación Digital y Datos"],
-      ["#db2777","Innovación y Emprendimiento"],["#92400e","Integración y Título"],
-      ["#ca8a04","Inglés"],["#475569","Formación General"]
-    ]
-  },
-  {
-    name:"Ingeniería Civil Eléctrica",
-    grado:"Ingeniero(a) Civil Eléctrico(a)",
-    href:"ver.html?c=civil-electrica",
-    badge:"DUN 84-2022", regimen:"Semestral",
-    cursos:49, periodos:"10 sem", periodoLbl:"Semestres", creditos:300, credLbl:"Créditos SCT",
-    keywords:"electrica energia potencia electronica civil",
-    areas:[
-      ["#2563eb","Matemáticas"],["#0891b2","Ciencias Básicas"],
-      ["#dc2626","Electrónica y Señales"],["#ea580c","Sistemas Eléctricos y Energía"],
-      ["#16a34a","Control y Automatización"],["#7c3aed","Computación y Datos"],
-      ["#db2777","Innovación y Emprendimiento"],["#92400e","Integración y Título"],
-      ["#ca8a04","Inglés"],["#475569","Formación General"]
-    ]
-  },
-  {
-    name:"Ingeniería Civil Informática",
-    grado:"Ingeniero(a) Civil Informático(a)",
-    href:"ver.html?c=civil-informatica",
-    badge:"Plan 12210", regimen:"Semestral · 5 años",
-    cursos:48, periodos:"10 sem", periodoLbl:"Semestres", creditos:669, credLbl:"Créditos UNAB",
-    keywords:"informatica software computacion datos civil",
-    areas:[
-      ["#2563eb","Matemáticas"],["#0891b2","Ciencias Básicas"],
-      ["#16a34a","Ciencias de la Computación"],["#dc2626","Programación e Ing. de Software"],
-      ["#7c3aed","Datos y Transformación Digital"],["#db2777","Innovación y Emprendimiento"],
-      ["#92400e","Integración y Título"],["#ca8a04","Inglés"],["#475569","Formación General"]
-    ]
-  },
-  {
-    name:"Ingeniería en Computación e Informática",
-    grado:"Ingeniero(a) en Computación e Informática",
-    href:"ver.html?c=computacion-informatica",
-    badge:"Res. 2719-2020", regimen:"Semestral · 4 años",
-    cursos:40, periodos:"8 sem", periodoLbl:"Semestres", creditos:534, credLbl:"Créditos UNAB",
-    keywords:"computacion informatica software programacion datos ciberseguridad ingenieria",
-    areas:[
-      ["#2563eb","Matemáticas"],["#0891b2","Ciencias Básicas"],
-      ["#16a34a","Ciencias de la Computación"],["#dc2626","Ingeniería de Software y TI"],
-      ["#7c3aed","Datos y Transformación Digital"],["#db2777","Innovación y Emprendimiento"],
-      ["#92400e","Integración y Título"],["#ca8a04","Inglés"],["#475569","Formación General"]
-    ]
-  },
-  {
-    name:"Ingeniería Industrial",
-    grado:"Ingeniero(a) Industrial",
-    href:"ver.html?c=industrial",
-    badge:"DUN 71-2022", regimen:"Continuidad · Trimestral",
-    cursos:34, periodos:"8 trim", periodoLbl:"Trimestres", creditos:114, credLbl:"Créditos SCT",
-    keywords:"industrial gestion procesos operaciones economia continuidad",
-    areas:[
-      ["#2563eb","Matemáticas"],["#0891b2","Ciencias Básicas"],
-      ["#dc2626","Procesos y Operaciones"],["#ea580c","Gestión y Economía"],
-      ["#7c3aed","Transformación Digital y Datos"],["#db2777","Innovación y Emprendimiento"],
-      ["#92400e","Integración y Título"],["#ca8a04","Inglés"],["#475569","Formación General"]
-    ]
-  },
-  {
-    name:"Ingeniería Civil",
-    grado:"Ingeniero(a) Civil",
-    href:"ver.html?c=civil",
-    badge:"Plan 11300", regimen:"Semestral · 5,5 años",
-    cursos:55, periodos:"11 sem", periodoLbl:"Semestres", creditos:699, credLbl:"Créditos UNAB",
-    keywords:"civil estructuras geotecnia hidraulica construccion obras",
-    areas:[
-      ["#2563eb","Matemáticas"], ["#0891b2","Ciencias Básicas"],
-      ["#dc2626","Análisis y Diseño Estructural"], ["#0d9488","Geotecnia e Hidráulica"],
-      ["#ea580c","Construcción y Materiales"], ["#16a34a","Gestión, Operaciones y Economía"],
-      ["#92400e","Integración y Título"], ["#ca8a04","Inglés"],
-      ["#475569","Formación General"],
-    ]
-  },
-  {
-    name:"Ingeniería Civil en Minas",
-    grado:"Ingeniero(a) Civil en Minas",
-    href:"ver.html?c=civil-minas",
-    badge:"Plan 11303", regimen:"Semestral · 5 años",
-    cursos:49, periodos:"10 sem", periodoLbl:"Semestres", creditos:666, credLbl:"Créditos UNAB",
-    keywords:"minas mineria metalurgia geologia rajo extraccion civil",
-    areas:[
-      ["#2563eb","Matemáticas"], ["#0891b2","Ciencias Básicas"],
-      ["#4d7c0f","Geología y Geomecánica"], ["#dc2626","Operaciones y Diseño Minero"],
-      ["#ea580c","Metalurgia y Procesamiento"], ["#7c3aed","Datos y Transformación Digital"],
-      ["#16a34a","Gestión, Innovación y Proyectos"], ["#92400e","Integración y Título"],
-      ["#ca8a04","Inglés"], ["#475569","Formación General"],
-    ]
-  },
-  {
-    name:"Ingeniería en Construcción",
-    grado:"Ingeniero(a) en Construcción",
-    href:"ver.html?c=construccion",
-    badge:"Plan 11400", regimen:"Semestral · 5 años",
-    cursos:50, periodos:"10 sem", periodoLbl:"Semestres", creditos:578, credLbl:"Créditos UNAB",
-    keywords:"construccion edificacion obras estructuras hormigon",
-    areas:[
-      ["#2563eb","Matemáticas"], ["#0891b2","Ciencias Básicas"],
-      ["#dc2626","Análisis y Diseño Estructural"], ["#ea580c","Procesos Constructivos y Materiales"],
-      ["#0d9488","Obras Civiles e Infraestructura"], ["#16a34a","Gestión y Economía"],
-      ["#7c3aed","Electivos de Formación Profesional"], ["#92400e","Integración y Título"],
-      ["#ca8a04","Inglés"], ["#475569","Formación General"],
-    ]
-  },
-  {
-    name:"Ingeniería Civil Industrial",
-    grado:"Ingeniero(a) Civil Industrial",
-    href:"ver.html?c=civil-industrial",
-    badge:"Plan 12100", regimen:"Semestral · 5 años",
-    cursos:51, periodos:"10 sem", periodoLbl:"Semestres", creditos:673, credLbl:"Créditos UNAB",
-    keywords:"industrial civil gestion procesos operaciones cadena suministro economia",
-    areas:[
-      ["#2563eb","Matemáticas"],["#0891b2","Ciencias Básicas"],
-      ["#dc2626","Inv. de Operaciones y Analítica"],["#ea580c","Cadena de Suministro y Procesos"],
-      ["#16a34a","Gestión, Economía y Finanzas"],["#7c3aed","Datos y Transformación Digital"],
-      ["#db2777","Innovación y Emprendimiento"],["#92400e","Integración y Título"],
-      ["#ca8a04","Inglés"],["#475569","Formación General"]
-    ]
-  },
-  {
-    name:"Ingeniería Civil Industrial 2.0",
-    grado:"Ingeniero(a) Civil Industrial",
-    href:"ver.html?c=civil-industrial-2-0",
-    badge:"UNAB37044", regimen:"Continuidad · Trimestral",
-    cursos:67, periodos:"15 trim", periodoLbl:"Trimestres", creditos:0, credLbl:"",
-    keywords:"civil industrial 2.0 continuidad trimestral capstone online cadena suministro gestion",
-    areas:[
-      ["#2563eb","Matemáticas"], ["#0891b2","Ciencias Básicas"],
-      ["#dc2626","Procesos y Operaciones"], ["#ea580c","Cadena de Suministro"],
-      ["#16a34a","Gestión, Economía y Finanzas"], ["#7c3aed","Transformación Digital y Datos"],
-      ["#db2777","Innovación y Emprendimiento"], ["#0d9488","Electivos de Especialidad"],
-      ["#92400e","Capstone e Integración"], ["#ca8a04","Inglés"], ["#475569","Formación General"],
-    ]
-  }
-];
-
-const grid = document.getElementById('grid');
-const countEl = document.getElementById('count');
-
-function cardHTML(c){
-  const spine = c.areas.map(a=>`<i style="background:${a[0]}" title="${a[1]}"></i>`).join('');
-  const dots = c.areas.slice(0,c.areas.length).map(a=>`<i style="background:${a[0]}"></i>`).join('');
-  return `
-  <a class="card" href="${c.href}" data-kw="${c.name.toLowerCase()} ${c.keywords}">
-    <div class="spine" aria-hidden="true">${spine}</div>
-    <div class="body">
-      <div class="kicker">
-        <span class="badge">${c.badge}</span>
-        <span class="regimen">${c.regimen}</span>
-      </div>
-      <h2>${c.name}</h2>
-      <div class="grado">${c.grado}</div>
-      <div class="facts">
-        <div class="fact"><b>${c.cursos}</b><span>Asignaturas</span></div>
-        <div class="fact"><b>${c.periodos.split(' ')[0]}</b><span>${c.periodoLbl}</span></div>
-        ${c.creditos ? `<div class="fact"><b>${c.creditos}</b><span>${c.credLbl}</span></div>` : ''}
-      </div>
-      <div class="areas">
-        <span class="dots" aria-hidden="true">${dots}</span>
-        <span>${c.areas.length} áreas de formación</span>
-      </div>
-      <span class="go">Ver malla
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-      </span>
-    </div>
-  </a>`;
-}
-
-function render(filter=""){
-  const f = filter.trim().toLowerCase();
-  const shown = CAREERS.filter(c =>
-    !f || `${c.name} ${c.keywords}`.toLowerCase().includes(f)
-  );
-  grid.innerHTML = shown.length
-    ? shown.map(cardHTML).join('')
-    : `<div class="empty"><b>Sin resultados</b>No encontramos una carrera con “${filter}”. Prueba con otro término.</div>`;
-  const n = shown.length;
-  countEl.textContent = n === 1 ? "1 carrera" : `${n} carreras`;
-}
-
-render();
-document.getElementById('q').addEventListener('input', e => render(e.target.value));
-
-/* Cerrar banner de aviso */
+/* Portada de Malla curricular. Las carreras salen del índice que genera
+   scripts/catalogo/extraer_mallas_unab.py a partir de cada apps/malla/datos/<slug>.json
+   (una sola fuente de datos), y el avance de cada estudiante, de su cuenta. */
 (function(){
-  var aviso = document.getElementById('aviso');
-  var btn = document.getElementById('avisoClose');
-  if(!aviso || !btn) return;
-  try{
-    if(sessionStorage.getItem('aviso_inscripcion_cerrado') === '1'){
-      aviso.setAttribute('data-hidden','true');
+  const grid = document.getElementById('grid');
+  const countEl = document.getElementById('count');
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (m) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+  const sinTildes = (s) => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  let CARRERAS = [];
+  const avance = {};   // slug -> {aprobadas, pct}
+
+  function cardHTML(c){
+    const spine = c.areas.map((a) => `<i style="background:${esc(a.color)}" title="${esc(a.nombre)}"></i>`).join('');
+    const dots = c.areas.map((a) => `<i style="background:${esc(a.color)}"></i>`).join('');
+    const per = c.regimen === 'trimestral' ? 'Trimestres' : 'Semestres';
+    const av = avance[c.slug];
+    return `
+    <a class="card" href="ver.html?c=${encodeURIComponent(c.slug)}">
+      <div class="spine" aria-hidden="true">${spine}</div>
+      <div class="body">
+        <div class="kicker">
+          <span class="badge">${esc(c.badge)}</span>
+          <span class="regimen">${esc(c.regimenTexto)}</span>
+        </div>
+        <h2>${esc(c.nombre)}</h2>
+        <div class="grado">${esc(c.tituloProfesional)}</div>
+        <div class="facts">
+          <div class="fact"><b>${c.nCursos}</b><span>Asignaturas</span></div>
+          <div class="fact"><b>${c.nSemestres}</b><span>${per}</span></div>
+          ${c.totalCreditos ? `<div class="fact"><b>${c.totalCreditos}</b><span>Créditos ${esc(c.unidadCreditos)}</span></div>` : ''}
+        </div>
+        <div class="areas">
+          <span class="dots" aria-hidden="true">${dots}</span>
+          <span>${c.areas.length} áreas de formación</span>
+        </div>
+        ${av ? `<div class="avance"><span>Tu avance ${av.pct}%</span><span class="barra" aria-hidden="true"><i style="width:${av.pct}%"></i></span><span>${av.aprobadas}/${c.nCursos}</span></div>` : ''}
+        <span class="go">${av ? 'Continuar' : 'Ver malla'}
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </span>
+      </div>
+    </a>`;
+  }
+
+  function render(filtro){
+    const f = sinTildes((filtro || '').trim());
+    const vistas = CARRERAS.filter((c) => !f || sinTildes(
+      `${c.nombre} ${c.tituloProfesional} ${c.palabrasClave} ${c.areas.map((a) => a.nombre).join(' ')}`).includes(f));
+    // primero las carreras donde el estudiante ya marcó avance
+    vistas.sort((a, b) => (avance[b.slug] ? 1 : 0) - (avance[a.slug] ? 1 : 0));
+    grid.innerHTML = vistas.length
+      ? vistas.map(cardHTML).join('')
+      : `<div class="empty"><b>Sin resultados</b>No encontramos una carrera con «${esc(filtro)}». Prueba con otro término.</div>`;
+    countEl.textContent = vistas.length === 1 ? '1 carrera' : `${vistas.length} carreras`;
+  }
+
+  async function cargarAvance(){
+    if (!window.SigaEspacio) return;
+    const guardados = await SigaEspacio.listar('malla');
+    await Promise.all(guardados.map(async (g) => {
+      const c = CARRERAS.find((x) => x.slug === g.clave); if (!c) return;
+      const e = await SigaEspacio.leer('malla', g.clave);
+      const lista = e && e.datos && Array.isArray(e.datos.aprobadas) ? e.datos.aprobadas : [];
+      if (lista.length) avance[c.slug] = { aprobadas: lista.length, pct: Math.round(lista.length / c.nCursos * 100) };
+    }));
+  }
+
+  async function iniciar(){
+    try {
+      const r = await fetch('../../shared/mallas/index.json', { headers: { Accept: 'application/json' } });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      CARRERAS = await r.json();
+    } catch (e) {
+      grid.removeAttribute('aria-busy');
+      grid.innerHTML = '<div class="empty" role="alert"><b>No pudimos cargar las carreras</b>Revisa tu conexión y recarga la página.</div>';
+      return;
     }
-  }catch(e){}
-  btn.addEventListener('click', function(){
-    aviso.setAttribute('data-hidden','true');
-    try{ sessionStorage.setItem('aviso_inscripcion_cerrado','1'); }catch(e){}
-  });
+    document.getElementById('st-carreras').textContent = CARRERAS.length;
+    document.getElementById('st-asig').textContent = CARRERAS.reduce((s, c) => s + c.nCursos, 0).toLocaleString('es-CL');
+    document.getElementById('st-planes').textContent = new Set(CARRERAS.map((c) => c.badge)).size;
+    render('');
+    grid.removeAttribute('aria-busy');
+    await cargarAvance();
+    render(document.getElementById('q').value);
+  }
+
+  document.getElementById('q').addEventListener('input', (e) => render(e.target.value));
+  iniciar();
 })();
 </script>
 </body>

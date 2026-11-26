@@ -24,45 +24,33 @@ DATOS_MALLA = RAIZ / "services" / "portal" / "apps" / "malla" / "datos"
 SALIDA = RAIZ / "services" / "portal" / "shared" / "mallas"
 COPIA_ESTRES = RAIZ / "services" / "estres-malla" / "static" / "mallas"
 
-# Metadatos de cada carrera (nombre y resolución), igual que en apps/malla/index.html
+# Orden en que se muestran las carreras. Nombre, plan, título profesional,
+# régimen, áreas y palabras clave salen de la config de cada <slug>.json.
 CARRERAS = [
-    (
-        "automatizacion-robotica",
-        "malla_automatizacion_robotica.html",
-        "Ingeniería en Automatización y Robótica",
-        "DUN 14-2022",
-    ),
-    ("civil-electrica", "malla_ingenieria_civil_electrica.html", "Ingeniería Civil Eléctrica", "DUN 84-2022"),
-    ("civil-informatica", "malla_ingenieria_civil_informatica.html", "Ingeniería Civil Informática", "Plan 12210"),
-    (
-        "computacion-informatica",
-        "malla_ingenieria_en_computacion_e_informatica.html",
-        "Ingeniería en Computación e Informática",
-        "Res. 2719-2020",
-    ),
-    ("industrial", "malla_ingenieria_industrial.html", "Ingeniería Industrial", "DUN 71-2022"),
-    ("civil", "malla_ingenieria_civil.html", "Ingeniería Civil", "Plan 11300"),
-    ("civil-minas", "malla_ingenieria_civil_en_minas.html", "Ingeniería Civil en Minas", "Plan 11303"),
-    ("construccion", "malla_ingenieria_en_construccion.html", "Ingeniería en Construcción", "Plan 11400"),
-    ("civil-industrial", "malla_ingenieria_civil_industrial.html", "Ingeniería Civil Industrial", "Plan 12100"),
-    (
-        "civil-industrial-2-0",
-        "malla_ingenieria_civil_industrial_2_0.html",
-        "Ingeniería Civil Industrial 2.0",
-        "UNAB37044",
-    ),
+    "automatizacion-robotica",
+    "civil-electrica",
+    "civil-informatica",
+    "computacion-informatica",
+    "industrial",
+    "civil",
+    "civil-minas",
+    "construccion",
+    "civil-industrial",
+    "civil-industrial-2-0",
 ]
 
 
 def main() -> int:
     SALIDA.mkdir(parents=True, exist_ok=True)
     indice = []
-    for slug, _archivo_antiguo, nombre, badge in CARRERAS:
+    for slug in CARRERAS:
         ruta = DATOS_MALLA / f"{slug}.json"
         if not ruta.exists():
             print("Sin datos de malla para", slug, "en", ruta, file=sys.stderr)
             return 1
-        cursos = json.loads(ruta.read_text(encoding="utf-8"))["cursos"]
+        malla = json.loads(ruta.read_text(encoding="utf-8"))
+        cfg, cursos = malla["config"], malla["cursos"]
+        nombre, badge = cfg["titulo"], cfg["plan"]
         semestres = {c["semestre"] for c in cursos}
         total = sum(c.get("creditos") or 0 for c in cursos)
         datos = {
@@ -97,6 +85,12 @@ def main() -> int:
                 "nCursos": len(cursos),
                 "nSemestres": len(semestres),
                 "totalCreditos": total,
+                "regimen": cfg.get("regimen", "semestral"),
+                "unidadCreditos": cfg.get("unidadCreditos") or "",
+                "tituloProfesional": cfg.get("tituloProfesional", ""),
+                "regimenTexto": cfg.get("regimenTexto", ""),
+                "palabrasClave": cfg.get("palabrasClave", ""),
+                "areas": [{"nombre": a["nombre"], "color": a["color"]} for a in cfg["areas"]],
             }
         )
         print(f"OK {slug}: {len(cursos)} cursos, {len(semestres)} semestres")

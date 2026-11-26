@@ -57,6 +57,7 @@ INSTALLED_APPS = [
     "catalogo",
     "convalidaciones",
     "horarios",
+    "espacio",
 ]
 
 MIDDLEWARE = [

@@ -29,6 +29,7 @@
 <script>window.SUITE_APP_DEPTH = 2;</script>
 <script src="../../shared/suite-config.js"></script>
 <script src="../../shared/auth.js"></script>
+<script src="../../shared/espacio.js"></script>
 <script>SuiteAuth.requireLogin({modulo: "malla"});</script>
 <script src="../../shared/suite-bar.js" data-app="Malla curricular"></script>
   <header class="top">
@@ -54,6 +55,7 @@
         <div class="prog-fill" id="prog-fill"></div>
         <span class="prog-pct" id="prog-pct">0%</span>
       </div>
+      <span class="prog-sync" id="prog-sync" role="status" aria-live="polite"></span>
       <button class="prog-reset" id="prog-reset" title="Desmarcar todas">↺ Reiniciar</button>
     </div>
   </div>
@@ -87,6 +89,7 @@
         <div>Área<b id="dw-area" style="font-size:14px"></b></div>
       </div>
       <button class="dw-aprob" id="dw-aprob"></button>
+      <p class="dw-nota" id="dw-nota" role="note" hidden></p>
     </div>
     <div class="drawer-body">
       <div class="sec" id="dw-prq-sec">

@@ -91,7 +91,7 @@
     const sems = [...new Set(CURSOS.map((c) => c.semestre))].sort((a, b) => a - b);
     const stats = [[sems.length, trimestral ? "Trimestres" : "Semestres"], [CURSOS.length, "Asignaturas"]];
     if (conCreditos) stats.push([totCr, `Créditos ${CFG.unidadCreditos}`]);
-    if (CFG.mostrarAnios) stats.push([sems.length / 2, "Años"]);
+    if (CFG.mostrarAnios) stats.push([(sems.length / 2).toLocaleString("es-CL"), "Años"]);
     $("stats").innerHTML = stats.map(([b, s]) => `<div class="stat"><b>${b}</b><span>${s}</span></div>`).join("");
 
     // ----- leyenda de áreas -----
@@ -174,10 +174,11 @@
       b.className = "card"; b.dataset.area = c.area; b.dataset.code = c.codigo;
       b.style.setProperty("--c", cc); b.style.setProperty("--t", tt);
       // El nombre accesible empieza con el texto visible de la tarjeta (WCAG 2.5.3) y aclara la abreviatura «cr».
-      b.setAttribute("aria-label", `${c.nombre} ${c.codigo}` + (conCreditos ? ` ${c.creditos} cr (créditos)` : ""));
+      b.dataset.label = `${c.nombre} ${c.codigo}` + (conCreditos ? ` ${c.creditos} cr (créditos)` : "");
+      b.setAttribute("aria-label", b.dataset.label);
       b.title = c.nombre;
       b.innerHTML = `
-        <span class="chk" role="checkbox" aria-checked="false" aria-label="Marcar ${esc(c.codigo)} como aprobada"></span>
+        <span class="chk" aria-hidden="true" title="Marcar como aprobada"></span>
         <div class="name">${esc(c.nombre)}</div>
         <div class="meta"><span class="code">${esc(c.codigo)}</span>` + (conCreditos ? ` <span class="cr">${c.creditos} cr</span>` : "") + `</div>`;
       b.onclick = () => openDrawer(c, b);
@@ -315,15 +316,54 @@
       "<span>Pasa el cursor por una asignatura para ver su cadena de prerrequisitos · clic para el detalle</span>",
     ].filter(Boolean).join(sep);
 
-    // ----- registro de avance (se guarda solo en este navegador) -----
-    // La clave es la misma que usaban las páginas anteriores, para no perder
-    // el avance ya marcado. Se separa por usuario para que no se mezcle si
-    // varias personas usan el mismo navegador.
-    let STORE_KEY = CFG.claveAvance;
-    try { const u = window.SuiteAuth && SuiteAuth.getUser && SuiteAuth.getUser(); if (u && u.nombre) STORE_KEY += "_" + encodeURIComponent(u.nombre); } catch (_e) { /* sin sesión */ }
+    // ----- registro de avance -----
+    // Con la Suite, el avance se guarda en la cuenta del estudiante (lo ve en
+    // cualquier equipo); sin ella, en este navegador. Ver shared/espacio.js.
+    // Las versiones anteriores lo guardaban solo en localStorage con la clave
+    // CFG.claveAvance (+ "_" + nombre): se importa una vez y se sube a la cuenta.
     let aprobadas = new Set();
-    try { const s = localStorage.getItem(STORE_KEY); if (s) aprobadas = new Set(JSON.parse(s)); } catch (e) { /* almacenamiento no disponible */ }
-    function saveAprob() { try { localStorage.setItem(STORE_KEY, JSON.stringify([...aprobadas])); } catch (e) { /* idem */ } }
+    const ESPACIO = window.SigaEspacio;
+    function guardarAvance() {
+      if (!ESPACIO) return;
+      ESPACIO.guardar("malla", CFG.slug, { aprobadas: [...aprobadas] }, { titulo: CFG.titulo });
+    }
+    function saveAprob() { guardarAvance(); }
+    function avanceAntiguo() {
+      const claves = [CFG.claveAvance];
+      try { const u = window.SuiteAuth && SuiteAuth.getUser(); if (u && u.nombre) claves.unshift(CFG.claveAvance + "_" + encodeURIComponent(u.nombre)); } catch (_e) { /* sin sesión */ }
+      for (const k of claves) {
+        try { const v = localStorage.getItem(k); if (v) return { clave: k, lista: JSON.parse(v) }; } catch (_e) { /* almacenamiento no disponible */ }
+      }
+      return null;
+    }
+    async function cargarAvance() {
+      const guardado = ESPACIO ? await ESPACIO.leer("malla", CFG.slug) : null;
+      if (guardado && guardado.datos && Array.isArray(guardado.datos.aprobadas)) {
+        aprobadas = new Set(guardado.datos.aprobadas.filter((c) => byCode[c]));
+      } else {
+        const antiguo = avanceAntiguo();
+        if (antiguo && Array.isArray(antiguo.lista)) {
+          aprobadas = new Set(antiguo.lista.filter((c) => byCode[c]));
+          guardarAvance();
+          try { localStorage.removeItem(antiguo.clave); } catch (_e) { /* idem */ }
+        }
+      }
+      refreshStates();
+    }
+    // Indicador de dónde quedó guardado el avance
+    const sync = $("prog-sync");
+    const TEXTOS = {
+      guardando: ["Guardando…", ""],
+      cuenta: ["✓ Guardado en tu cuenta", "ok"],
+      local: ["Guardado solo en este navegador", "local"],
+      error: ["No se pudo guardar el avance", "err"],
+    };
+    if (ESPACIO && sync) {
+      ESPACIO.alCambiarEstado((estado) => {
+        const [texto, clase] = TEXTOS[estado] || ["", ""];
+        sync.textContent = texto; sync.className = "prog-sync " + clase;
+      });
+    }
     function toggleAprobada(code) {
       if (aprobadas.has(code)) aprobadas.delete(code); else aprobadas.add(code);
       saveAprob(); refreshStates();
@@ -339,7 +379,7 @@
         el.classList.toggle("done", done);
         el.classList.toggle("avail", avail);
         el.classList.toggle("locked", !done && !avail);
-        const chk = el.querySelector(".chk"); if (chk) chk.setAttribute("aria-checked", String(done));
+        el.setAttribute("aria-label", el.dataset.label + (done ? ", aprobada" : avail ? ", cursable" : ", pendiente de prerrequisitos"));
       });
       updateProgress();
       if (drawerOpen && currentCode) updateDrawerAprob(currentCode);
@@ -361,12 +401,21 @@
       btn.classList.toggle("is-done", done);
       btn.textContent = done ? "✓ Aprobada — quitar" : "Marcar como aprobada";
       btn.onclick = () => toggleAprobada(code);
+      // Coherencia: avisar si está aprobada pero le falta algún prerrequisito
+      // (puede ser legítimo, p. ej. una convalidación, pero conviene revisarlo).
+      const faltan = done ? PRE[code].filter((p) => !aprobadas.has(p)) : [];
+      const nota = $("dw-nota");
+      nota.hidden = !faltan.length;
+      nota.textContent = faltan.length
+        ? `Marcaste esta asignatura como aprobada, pero falta${faltan.length > 1 ? "n" : ""} ${faltan.map((p) => byCode[p].nombre).join(", ")}. Si la convalidaste, ignora este aviso.`
+        : "";
     }
     $("prog-reset").onclick = () => {
       if (!aprobadas.size) return;
       if (confirm("¿Desmarcar todas las asignaturas aprobadas?")) { aprobadas.clear(); saveAprob(); refreshStates(); }
     };
     refreshStates();
+    cargarAvance();
     document.body.classList.remove("cargando");
     $("board").removeAttribute("aria-busy");
   }
