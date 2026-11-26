@@ -43,6 +43,7 @@
     </div>
   </header>
 
+  <main id="contenido">
   <div class="progress-wrap">
     <div class="progress-inner">
       <div class="prog-stats">
@@ -64,15 +65,16 @@
   </div>
 
   <div class="board-scroll">
-    <div class="board" id="board"></div>
+    <div class="board" id="board" aria-busy="true"></div>
   </div>
+  </main>
 
-  <main class="estado" id="estado" role="alert" hidden></main>
+  <div class="estado" id="estado" role="alert" hidden></div>
 
   <footer class="foot" id="foot"></footer>
 
   <div class="backdrop" id="backdrop"></div>
-  <aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="dw-name" aria-hidden="true">
+  <aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="dw-name" aria-hidden="true" inert>
     <div class="drawer-head">
       <div class="bar" id="dw-bar"></div>
       <button class="closeb" id="dw-close" aria-label="Cerrar detalle">&#10005;</button>

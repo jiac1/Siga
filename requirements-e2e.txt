@@ -1,0 +1,5 @@
+# Pruebas de extremo a extremo (tests/e2e): navegador real sobre la Suite completa.
+# Después de instalar:  python -m playwright install chromium
+-r requirements-dev.txt
+pytest-playwright>=0.7
+axe-playwright-python>=0.1.4

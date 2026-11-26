@@ -1142,38 +1142,6 @@ async function exportarExcel(){
 }
 
 // ============================================================
-// CONTADOR GLOBAL DE USO  (servicio externo gratuito, sin registro)
-// ============================================================
-// Cuenta cuántas veces se han generado horarios sumando los usos de TODAS las
-// personas, sobre una clave pública en countapi.mileshilliard.com (sin API key).
-// Si no hay red o el servicio falla, el chip simplemente no se muestra y la app
-// sigue funcionando con normalidad.
-const COUNTER_KEY  = "jorgesabattin_generador_horarios_v1";
-const COUNTER_BASE = "https://countapi.mileshilliard.com/api/v1";
-
-function pintarContador(value){
-  const el = document.getElementById("useCount");
-  if(!el) return;
-  if(value==null){ el.style.display="none"; return; }
-  const n = Number(value);
-  el.querySelector("b").textContent = isNaN(n) ? value : n.toLocaleString("es-CL");
-  el.style.display = "inline-flex";
-}
-async function cargarContador(){           // lee el total sin incrementar (al abrir)
-  try{
-    const r = await fetch(`${COUNTER_BASE}/get/${COUNTER_KEY}`);
-    if(r.ok){ const d = await r.json(); pintarContador(d.value); }
-    else { pintarContador(0); }            // 404: la clave aún no existe -> 0
-  }catch(e){ pintarContador(null); }        // sin red: ocultar el chip
-}
-async function sumarContador(){            // +1 al generar horarios
-  try{
-    const r = await fetch(`${COUNTER_BASE}/hit/${COUNTER_KEY}`);
-    if(r.ok){ const d = await r.json(); pintarContador(d.value); }
-  }catch(e){ /* sin red: no romper la app */ }
-}
-
-// ============================================================
 // FLUJO PRINCIPAL
 // ============================================================
 function generar(){
@@ -1268,7 +1236,6 @@ function generar(){
         ? `Listo: ${nCursos} curso(s), ${horarios.length} horario(s) de alumno generado(s)${extraOpt}.`
         : `Listo: horario completo de ${nCursos} curso(s).`;
       toast("Horarios generados.");
-      sumarContador();
     }catch(e){
       hint.textContent = "Error: "+e.message;
       hint.classList.add("err");
@@ -1437,7 +1404,6 @@ document.getElementById("selProg").onchange = poblarSemestres;
 document.getElementById("selMencion").onchange = poblarSemestres;
 document.getElementById("btnGen").onclick = generar;
 document.getElementById("btnExport").onclick = exportarExcel;
-cargarContador();
 let stimer;
 document.getElementById("search").oninput = ()=>{ clearTimeout(stimer); stimer=setTimeout(aplicarBusqueda,120); };
 

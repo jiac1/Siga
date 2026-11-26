@@ -11,7 +11,7 @@
   un TemplateDoesNotExist en vez de mostrar un mensaje claro.
 -->
 <div class="card" style="text-align:center;padding:48px 24px;max-width:520px;margin:40px auto">
-  <i class="ti ti-building-off" style="font-size:42px;color:var(--t3);display:block;margin-bottom:14px"></i>
+  <i class="ti ti-building-off" aria-hidden="true" style="font-size:42px;color:var(--t3);display:block;margin-bottom:14px"></i>
   <p style="font-size:15px;font-weight:600;margin-bottom:8px">
     La institución {{ request.user.organization.nombre }} está inactiva
   </p>
@@ -20,7 +20,7 @@
     Contacta al administrador de la plataforma para reactivar la cuenta.
   </p>
   <a href="{% url 'accounts:logout' %}" class="btn btn-secondary" style="margin-top:20px">
-    <i class="ti ti-logout"></i> Cerrar sesión
+    <i class="ti ti-logout" aria-hidden="true"></i> Cerrar sesión
   </a>
 </div>
 {% endblock %}

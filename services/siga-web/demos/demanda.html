@@ -5,7 +5,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-:root{--bg:#F6F6F2;--surface:#fff;--surface-2:#F4F4EF;--ink:#191B16;--ink-2:#5B5E56;--ink-3:#8E9189;
+:root{--bg:#F6F6F2;--surface:#fff;--surface-2:#F4F4EF;--ink:#191B16;--ink-2:#5B5E56;--ink-3:#6B6E66;
 --line:rgba(25,27,22,.10);--line-2:rgba(25,27,22,.06);--brand:#1D6B55;--brand-soft:#E7F0EC;--gold:#B6883A;
 --sans:"Hanken Grotesk",system-ui,sans-serif;--mono:"JetBrains Mono",monospace}
 body{font-family:var(--sans);background:var(--bg);color:var(--ink);padding:0;line-height:1.4}
@@ -85,7 +85,7 @@ input[type=range]{width:100%;accent-color:var(--brand);height:6px}
         <h4><svg viewBox="0 0 24 24" fill="none" stroke-width="1.9"><path d="M12 20v-6M6 20v-10M18 20V4" stroke-linecap="round"/></svg>Proyección de secciones</h4>
         <div class="row">
           <div class="sliderwrap">
-            <label>Cupos por sección <b id="capVal">32</b></label>
+            <label for="capSlider">Cupos por sección <b id="capVal">32</b></label>
             <input type="range" id="capSlider" min="20" max="50" value="32">
           </div>
           <div class="projout">

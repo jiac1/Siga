@@ -46,6 +46,7 @@
   .aviso{background:var(--siga-surface);border:1px solid var(--siga-line);border-left:4px solid var(--siga-brand);
     border-radius:var(--siga-r);padding:14px 18px;font-size:14px;color:var(--siga-ink-2);line-height:1.55;margin-bottom:30px}
   .aviso[hidden]{display:none}
+  .aviso.aviso-error{border-left-color:var(--siga-err);background:var(--siga-err-bg)}
   .section-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:8px 0 14px}
   .section-title{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--siga-ink-2)}
   .section-count{font-family:var(--siga-mono);font-size:12px;color:var(--siga-ink-2)}
@@ -205,18 +206,28 @@
 
     if (modo === "suite") {
       let modulos = [];
+      let sinCatalogo = false;
       try {
         const r = await fetch(CFG.coreApi + "/modulos", {credentials:"include", headers:{Accept:"application/json"}});
+        if (!r.ok) throw new Error("HTTP " + r.status);
         modulos = (await r.json()).map(m => ({...m, publico:m.acceso_publico, grupo:GRUPO_DE[m.slug] || "estudiantes"}));
-      } catch (e) { modulos = CATALOGO_LOCAL; }
+      } catch (e) { modulos = CATALOGO_LOCAL; sinCatalogo = true; }
+      const aviso = document.getElementById("aviso");
+      if (sinCatalogo) {
+        aviso.hidden = false;
+        aviso.classList.add("aviso-error");
+        aviso.textContent = "No pudimos consultar qué aplicaciones tiene habilitadas tu cuenta. " +
+          "Se muestran todas; si alguna no abre, vuelve a intentarlo en unos minutos.";
+      }
       if (usuario) {
         mostrarUsuario(usuario);
       } else {
         document.getElementById("ingresar").hidden = false;
-        const aviso = document.getElementById("aviso");
-        aviso.hidden = false;
-        aviso.innerHTML = "Ingresa con tu cuenta institucional para usar todas las aplicaciones. " +
-          "Si postulas desde otra universidad, puedes usar <b>Convalidación</b> sin cuenta.";
+        if (!sinCatalogo) {
+          aviso.hidden = false;
+          aviso.innerHTML = "Ingresa con tu cuenta institucional para usar todas las aplicaciones. " +
+            "Si postulas desde otra universidad, puedes usar <b>Convalidación</b> sin cuenta.";
+        }
       }
       pintar(modulos, modo, !!usuario);
     } else {

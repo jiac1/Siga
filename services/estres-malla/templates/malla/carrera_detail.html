@@ -4,11 +4,11 @@
 {% block topbar_actions %}
 {% if request.user.puede_subir %}
 <a href="{% url 'malla:subir_excel' carrera.pk %}" class="btn btn-primary btn-sm">
-  <i class="ti ti-upload"></i> Nuevo análisis
+  <i class="ti ti-upload" aria-hidden="true"></i> Nuevo análisis
 </a>
 {% endif %}
 <a href="{% url 'malla:dashboard' %}" class="btn btn-secondary btn-sm">
-  <i class="ti ti-arrow-left"></i> Volver
+  <i class="ti ti-arrow-left" aria-hidden="true"></i> Volver
 </a>
 {% endblock %}
 
@@ -42,7 +42,7 @@
 <!-- Historial de análisis -->
 <div class="card">
   <div class="card-title">
-    <i class="ti ti-history"></i> Historial de análisis
+    <i class="ti ti-history" aria-hidden="true"></i> Historial de análisis
   </div>
   {% if analisis %}
   <table class="table">
@@ -64,11 +64,11 @@
         <td><strong>{{ a.periodo }}</strong></td>
         <td>
           {% if a.estado == 'listo' %}
-            <span class="badge badge-green"><i class="ti ti-check"></i> Listo</span>
+            <span class="badge badge-green"><i class="ti ti-check" aria-hidden="true"></i> Listo</span>
           {% elif a.estado == 'procesando' %}
-            <span class="badge badge-yellow"><i class="ti ti-loader-2"></i> Procesando</span>
+            <span class="badge badge-yellow"><i class="ti ti-loader-2" aria-hidden="true"></i> Procesando</span>
           {% else %}
-            <span class="badge badge-red"><i class="ti ti-x"></i> Error</span>
+            <span class="badge badge-red"><i class="ti ti-x" aria-hidden="true"></i> Error</span>
           {% endif %}
         </td>
         <td>{{ a.n_asignaturas }}</td>
@@ -90,15 +90,15 @@
           {% if a.listo %}
           <div style="display:flex;gap:5px">
             <a href="{% url 'malla:ver_analisis' a.pk %}" class="btn btn-secondary btn-sm">
-              <i class="ti ti-eye"></i> Ver
+              <i class="ti ti-eye" aria-hidden="true"></i> Ver
             </a>
             <a href="{% url 'malla:descargar_html' a.pk %}" class="btn btn-secondary btn-sm">
-              <i class="ti ti-download"></i>
+              <i class="ti ti-download" aria-hidden="true"></i>
             </a>
           </div>
           {% elif a.estado == 'error' %}
           <span style="font-size:10px;color:var(--t3)" title="{{ a.mensaje_error }}">
-            <i class="ti ti-info-circle"></i> {{ a.mensaje_error|truncatechars:40 }}
+            <i class="ti ti-info-circle" aria-hidden="true"></i> {{ a.mensaje_error|truncatechars:40 }}
           </span>
           {% endif %}
         </td>
@@ -108,12 +108,12 @@
   </table>
   {% else %}
   <div style="text-align:center;padding:30px;color:var(--t3)">
-    <i class="ti ti-file-off" style="font-size:32px;display:block;margin-bottom:8px"></i>
+    <i class="ti ti-file-off" aria-hidden="true" style="font-size:32px;display:block;margin-bottom:8px"></i>
     <p style="font-size:12px">No hay análisis generados para esta carrera.</p>
     {% if request.user.puede_subir %}
     <a href="{% url 'malla:subir_excel' carrera.pk %}"
        class="btn btn-primary btn-sm" style="margin-top:12px;display:inline-flex">
-      <i class="ti ti-upload"></i> Subir primer análisis
+      <i class="ti ti-upload" aria-hidden="true"></i> Subir primer análisis
     </a>
     {% endif %}
   </div>

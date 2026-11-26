@@ -9,11 +9,11 @@ disponibilidad y cascada de aprobación opera correctamente.
 from __future__ import annotations
 
 import json
-import re
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[3]
-PORTAL_MALLAS_HTML = RAIZ / "services" / "portal" / "apps" / "malla"
+# Datos de las mallas que consume la plantilla única apps/malla/ver.html?c=<slug>
+PORTAL_MALLAS_DATOS = RAIZ / "services" / "portal" / "apps" / "malla" / "datos"
 PORTAL_MALLAS_JSON = RAIZ / "services" / "portal" / "shared" / "mallas"
 
 
@@ -175,17 +175,11 @@ def test_algoritmos_grafos_simples():
 
 
 def test_validacion_diez_mallas_reales_unab():
-    archivos = sorted(PORTAL_MALLAS_HTML.glob("malla_*.html"))
+    archivos = sorted(PORTAL_MALLAS_DATOS.glob("*.json"))
     assert len(archivos) == 10, f"Se esperaban exactamente 10 mallas, encontradas: {len(archivos)}"
 
-    re_cursos = re.compile(r"const\s+CURSOS\s*=\s*(\[.*?\]);", re.DOTALL)
-
     for ruta in archivos:
-        contenido = ruta.read_text(encoding="utf-8")
-        match = re_cursos.search(contenido)
-        assert match is not None, f"No se encontró 'const CURSOS' en {ruta.name}"
-
-        cursos = json.loads(match.group(1))
+        cursos = json.loads(ruta.read_text(encoding="utf-8"))["cursos"]
         assert len(cursos) >= 30, f"{ruta.name} tiene muy pocas asignaturas ({len(cursos)})"
 
         ciclo = detect_cycle(cursos)

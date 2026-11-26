@@ -200,21 +200,21 @@ body.con-suite #suite-bar{position:fixed; left:0; right:0; top:0}
 <!-- Sidebar -->
 <aside class="sidebar">
   <div class="sidebar-logo">
-    <span class="logo-mark" aria-hidden="true"><i class="ti ti-chart-grid-dots"></i></span>
+    <span class="logo-mark" aria-hidden="true"><i class="ti ti-chart-grid-dots" aria-hidden="true"></i></span>
     <span class="logo-txt"><b>Estrés de malla</b><small>MallaIQ · SIGA-DSS</small></span>
   </div>
   <nav class="sidebar-nav">
     <div class="nav-label">Principal</div>
     <a href="{% url 'malla:dashboard' %}"
        class="nav-item {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">
-      <i class="ti ti-layout-dashboard"></i> Dashboard
+      <i class="ti ti-layout-dashboard" aria-hidden="true"></i> Dashboard
     </a>
 
     {% if request.user.organization %}
     <div class="nav-label" style="margin-top:8px">Carreras</div>
     {% for c in sidebar_carreras %}
     <a href="{% url 'malla:carrera_detail' c.pk %}" class="nav-item">
-      <i class="ti ti-school"></i> {{ c.nombre|truncatechars:24 }}
+      <i class="ti ti-school" aria-hidden="true"></i> {{ c.nombre|truncatechars:24 }}
     </a>
     {% endfor %}
     {% endif %}
@@ -222,7 +222,7 @@ body.con-suite #suite-bar{position:fixed; left:0; right:0; top:0}
     {% if request.user.es_admin_saas %}
     <div class="nav-label" style="margin-top:8px">Administración</div>
     <a href="{% url 'admin:index' %}" class="nav-item">
-      <i class="ti ti-settings"></i> Admin Django
+      <i class="ti ti-settings" aria-hidden="true"></i> Admin Django
     </a>
     {% endif %}
   </nav>
@@ -231,13 +231,13 @@ body.con-suite #suite-bar{position:fixed; left:0; right:0; top:0}
     {{ request.user.organization.nombre|default:"Sin organización" }}<br>
     <a href="{% url 'accounts:logout' %}" style="color:var(--t3);font-size:10.5px;
        text-decoration:none;margin-top:4px;display:inline-block">
-      <i class="ti ti-logout" style="font-size:12px"></i> Cerrar sesión
+      <i class="ti ti-logout" aria-hidden="true" style="font-size:12px"></i> Cerrar sesión
     </a>
   </div>
 </aside>
 
 <!-- Content -->
-<div class="content">
+<main class="content" id="contenido">
   <!-- Topbar -->
   <div class="topbar">
     <h1>{% block page_title %}{% endblock %}</h1>
@@ -250,8 +250,8 @@ body.con-suite #suite-bar{position:fixed; left:0; right:0; top:0}
   {% if messages %}
   <div style="padding:12px 24px 0">
     {% for m in messages %}
-    <div class="alert alert-{% if m.tags == 'error' %}error{% elif m.tags == 'success' %}success{% else %}info{% endif %}">
-      <i class="ti ti-{% if m.tags == 'error' %}alert-triangle{% elif m.tags == 'success' %}check{% else %}info-circle{% endif %}"
+    <div class="alert alert-{% if m.tags == 'error' %}error{% elif m.tags == 'success' %}success{% else %}info{% endif %}" role="{% if m.tags == 'error' %}alert{% else %}status{% endif %}">
+      <i class="ti ti-{% if m.tags == 'error' %}alert-triangle{% elif m.tags == 'success' %}check{% else %}info-circle{% endif %}" aria-hidden="true"
          style="font-size:15px;flex-shrink:0"></i>
       {{ m }}
     </div>
@@ -263,7 +263,7 @@ body.con-suite #suite-bar{position:fixed; left:0; right:0; top:0}
   <div class="page-body">
     {% block content %}{% endblock %}
   </div>
-</div>
+</main>
 
 {% block extra_scripts %}{% endblock %}
 </body>

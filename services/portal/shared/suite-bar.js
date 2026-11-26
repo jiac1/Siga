@@ -73,7 +73,7 @@
     const salir = usuario ? `<a class="suite-bar-link" href="#" id="suite-bar-logout">Salir</a>` : "";
     bar.innerHTML = `
       <div class="suite-bar-left">
-        <a class="suite-bar-brand" href="${root}index.html" aria-label="SIGA-DSS, volver al inicio">
+        <a class="suite-bar-brand" href="${root}index.html">
           <span class="suite-bar-mark" aria-hidden="true">S</span>
           <span><b>SIGA-DSS</b><small>Gestión académica</small></span>
         </a>
@@ -95,7 +95,23 @@
     }
   }
 
+  /* Enlace "Saltar al contenido" (primer elemento enfocable de la página):
+     apunta al <main> de la app; si la app no tiene <main>, no se agrega. */
+  function enlaceSalto() {
+    if (document.querySelector(".siga-skip")) return;
+    const destino = document.getElementById("contenido") || document.querySelector("main");
+    if (!destino) return;
+    if (!destino.id) destino.id = "contenido";
+    const a = document.createElement("a");
+    a.className = "siga-skip";
+    a.href = "#" + destino.id;
+    a.textContent = "Saltar al contenido";
+    document.body.insertBefore(a, document.body.firstChild);
+  }
+
   asegurarHead();
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", enlaceSalto);
+  else enlaceSalto();
   const auth = window.SuiteAuth;
   pintar(auth ? auth.getUser() : null);
   if (auth && auth.ready) auth.ready.then(({ usuario }) => pintar(usuario));

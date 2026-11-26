@@ -56,6 +56,12 @@ python -m pytest packages/suite-sso
 (cd services/mapa-calor && python -m pytest)
 (cd services/estres-malla && python -m pytest)
 
+# Extremo a extremo en navegador real (Playwright + axe-core): accesibilidad WCAG 2.1 AA,
+# diseño móvil a 375 px y estados de carga/error. Levanta la Suite por sí sola.
+pip install -r requirements-e2e.txt && python -m playwright install chromium
+python scripts/dev/suite.py preparar
+python -m pytest tests/e2e          # o E2E_BASE_URL=http://localhost:8080 con una Suite ya iniciada
+
 # Benchmarks algorítmicos y auditoría técnica integral
 python scripts/evaluacion/evaluar_motor.py
 python scripts/evaluacion/evaluar_uctp.py

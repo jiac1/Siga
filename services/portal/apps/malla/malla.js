@@ -19,6 +19,7 @@
   const roman = (n) => ROMANOS[n] || n;
 
   function mostrarError(titulo, detalle) {
+    document.body.classList.remove("cargando");
     document.body.classList.add("con-error");
     $("estado").hidden = false;
     $("estado").innerHTML =
@@ -172,12 +173,13 @@
       const b = document.createElement("button");
       b.className = "card"; b.dataset.area = c.area; b.dataset.code = c.codigo;
       b.style.setProperty("--c", cc); b.style.setProperty("--t", tt);
-      b.setAttribute("aria-label", `${c.nombre}, ${c.codigo}` + (conCreditos ? `, ${c.creditos} créditos` : ""));
+      // El nombre accesible empieza con el texto visible de la tarjeta (WCAG 2.5.3) y aclara la abreviatura «cr».
+      b.setAttribute("aria-label", `${c.nombre} ${c.codigo}` + (conCreditos ? ` ${c.creditos} cr (créditos)` : ""));
       b.title = c.nombre;
       b.innerHTML = `
         <span class="chk" role="checkbox" aria-checked="false" aria-label="Marcar ${esc(c.codigo)} como aprobada"></span>
         <div class="name">${esc(c.nombre)}</div>
-        <div class="meta"><span class="code">${esc(c.codigo)}</span>` + (conCreditos ? `<span class="cr">${c.creditos} cr</span>` : "") + `</div>`;
+        <div class="meta"><span class="code">${esc(c.codigo)}</span>` + (conCreditos ? ` <span class="cr">${c.creditos} cr</span>` : "") + `</div>`;
       b.onclick = () => openDrawer(c, b);
       b.querySelector(".chk").addEventListener("click", (e) => { e.stopPropagation(); toggleAprobada(c.codigo); });
       b.addEventListener("pointerenter", () => { if (!drawerOpen) highlightChain(c.codigo); });
@@ -280,19 +282,29 @@
       $("dw-ae-sec").hidden = !hasAE;
       $("dw-ae").innerHTML = hasAE ? '<ul class="ae">' + c.aprendizajes.map((a) => `<li>${esc(a)}</li>`).join("") + "</ul>" : "";
       backdrop.classList.add("show"); drawer.classList.add("show");
-      drawer.setAttribute("aria-hidden", "false");
+      drawer.setAttribute("aria-hidden", "false"); drawer.inert = false;
       document.body.style.overflow = "hidden";
       $("dw-close").focus();
     }
     function closeDrawer() {
       backdrop.classList.remove("show"); drawer.classList.remove("show");
-      drawer.setAttribute("aria-hidden", "true"); document.body.style.overflow = "";
+      drawer.setAttribute("aria-hidden", "true"); drawer.inert = true; document.body.style.overflow = "";
       drawerOpen = false; clearHighlight();
       if (lastFocus) lastFocus.focus();
     }
     $("dw-close").onclick = closeDrawer;
     backdrop.onclick = closeDrawer;
-    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && drawer.classList.contains("show")) closeDrawer(); });
+    document.addEventListener("keydown", (e) => {
+      if (!drawer.classList.contains("show")) return;
+      if (e.key === "Escape") { closeDrawer(); return; }
+      if (e.key !== "Tab") return;
+      // Diálogo modal: el foco no sale del panel mientras está abierto.
+      const foco = [...drawer.querySelectorAll("button, a[href], [tabindex]:not([tabindex='-1'])")].filter((el) => !el.closest("[hidden]"));
+      if (!foco.length) return;
+      const primero = foco[0], ultimo = foco[foco.length - 1];
+      if (e.shiftKey && document.activeElement === primero) { e.preventDefault(); ultimo.focus(); }
+      else if (!e.shiftKey && document.activeElement === ultimo) { e.preventDefault(); primero.focus(); }
+    });
 
     // ----- pie -----
     const sep = '<span class="sep">·</span>';
@@ -356,6 +368,7 @@
     };
     refreshStates();
     document.body.classList.remove("cargando");
+    $("board").removeAttribute("aria-busy");
   }
 
   iniciar();

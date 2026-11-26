@@ -23,7 +23,7 @@
   --siga-surface-2:#F4F4EF;
   --siga-ink:#191B16;
   --siga-ink-2:#5B5E56;
-  --siga-ink-3:#8E9189;              /* solo texto secundario grande o decorativo */
+  --siga-ink-3:#6B6E66;              /* texto terciario: 4,5:1 sobre blanco y papel (WCAG AA) */
   --siga-line:#E2E2DC;
   --siga-line-2:#ECECE6;
 
@@ -66,3 +66,20 @@
   outline-offset:2px;
 }
 ::selection{background:var(--siga-brand-soft);color:var(--siga-ink)}
+
+/* Indicador de carga en línea (botones, mensajes de estado) */
+.spin{display:inline-block;width:1em;height:1em;border:2px solid currentColor;border-right-color:transparent;
+  border-radius:50%;animation:siga-giro .7s linear infinite;vertical-align:-.15em}
+@keyframes siga-giro{to{transform:rotate(360deg)}}
+
+/* Enlace "Saltar al contenido": invisible hasta recibir foco con el teclado */
+.siga-skip{position:fixed;left:12px;top:-60px;z-index:10000;padding:10px 16px;border-radius:8px;
+  background:var(--siga-brand-strong);color:#fff;font:600 14px/1.2 var(--siga-font);text-decoration:none;
+  box-shadow:var(--siga-shadow-lg);transition:top .15s}
+.siga-skip:focus{top:12px}
+
+/* Quien pide menos movimiento en su sistema operativo, no recibe animaciones */
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;
+    transition-duration:.01ms!important;scroll-behavior:auto!important}
+}

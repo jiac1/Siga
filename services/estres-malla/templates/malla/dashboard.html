@@ -7,14 +7,14 @@
 
 {% if not carreras %}
 <div class="card" style="text-align:center;padding:40px 20px">
-  <i class="ti ti-school" style="font-size:40px;color:var(--t3);display:block;margin-bottom:12px"></i>
+  <i class="ti ti-school" aria-hidden="true" style="font-size:40px;color:var(--t3);display:block;margin-bottom:12px"></i>
   <p style="font-size:14px;font-weight:500;margin-bottom:6px">No hay carreras configuradas</p>
   <p style="font-size:12px;color:var(--t2);margin-bottom:16px">
     Un administrador debe crear las carreras de tu institución.
   </p>
   {% if request.user.es_admin_saas %}
   <a href="{% url 'admin:malla_carrera_add' %}" class="btn btn-primary">
-    <i class="ti ti-plus"></i> Crear carrera
+    <i class="ti ti-plus" aria-hidden="true"></i> Crear carrera
   </a>
   {% endif %}
 </div>
@@ -46,7 +46,7 @@
 
 <!-- Carreras -->
 <div class="card-title" style="margin-bottom:10px">
-  <i class="ti ti-school"></i> Carreras
+  <i class="ti ti-school" aria-hidden="true"></i> Carreras
 </div>
 <div class="carreras-grid">
   {% for carrera in carreras %}
@@ -79,7 +79,7 @@
     </div>
     {% else %}
     <div style="font-size:11px;color:var(--t3)">
-      <i class="ti ti-upload" style="font-size:13px"></i> Sin análisis aún
+      <i class="ti ti-upload" aria-hidden="true" style="font-size:13px"></i> Sin análisis aún
     </div>
     {% endif %}
   </a>

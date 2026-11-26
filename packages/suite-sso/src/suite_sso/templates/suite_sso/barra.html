@@ -6,6 +6,7 @@ justo después de <body> (y suite_sso/tema.html en el <head>). La altura
 queda en --siga-bar-height para que cada app ajuste su layout si tiene
 elementos fijos.
 {% endcomment %}
+<a class="siga-skip" href="#contenido">Saltar al contenido</a>
 {% if suite.activa %}
 <style>
   #suite-bar{position:sticky;top:0;z-index:1000;box-sizing:border-box;height:var(--siga-bar-height,56px);display:flex;align-items:center;
@@ -36,7 +37,7 @@ elementos fijos.
 </style>
 <nav id="suite-bar" aria-label="SIGA-DSS">
   <div class="sb-left">
-    <a class="sb-brand" href="{{ suite.portal_url }}" aria-label="SIGA-DSS, volver a mis aplicaciones">
+    <a class="sb-brand" href="{{ suite.portal_url }}">
       <span class="sb-mark" aria-hidden="true">S</span><span><b>SIGA-DSS</b><small>Gestión académica</small></span>
     </a>
     <span class="sb-sep" aria-hidden="true">/</span>

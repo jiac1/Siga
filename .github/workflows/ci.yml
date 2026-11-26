@@ -8,7 +8,6 @@ on:
 
 env:
   SUITE_SSO_SECRET: "pruebas-ci-suite-unab-secreto-de-al-menos-32-caracteres"
-  DATABASE_URL: "sqlite://:memory:"
 
 jobs:
   calidad:
@@ -20,13 +19,15 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -q ruff
-      - run: ruff check packages services/core scripts deploy
-      - run: ruff format --check packages services/core scripts
+      - run: ruff check packages services/core scripts deploy tests
+      - run: ruff format --check packages services/core scripts tests
 
   pruebas:
     name: Pruebas automatizadas
     runs-on: ubuntu-latest
     needs: calidad
+    env:
+      DATABASE_URL: "sqlite://:memory:"
     strategy:
       fail-fast: false
       matrix:
@@ -56,6 +57,38 @@ jobs:
       - run: pip install -q -r requirements-dev.txt
       - run: python scripts/evaluacion/evaluar_motor.py
       - run: python scripts/evaluacion/evaluar_uctp.py
+
+  e2e:
+    name: E2E en navegador (Playwright + axe)
+    runs-on: ubuntu-latest
+    needs: pruebas
+    env:                          # sin DATABASE_URL: cada servicio usa su SQLite local, como en desarrollo
+      SUITE_ADMIN_EMAIL: admin@unab.cl
+      SUITE_ADMIN_PASSWORD: e2e-ci-clave-admin-solo-para-pruebas
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -q -r requirements-e2e.txt
+      - name: Instalar Chromium para Playwright
+        run: python -m playwright install --with-deps chromium
+      - name: Preparar BD, catálogo y usuarios demo
+        run: |
+          cp .env.example .env
+          python scripts/dev/suite.py preparar
+      - name: Accesibilidad, móvil y estados de carga/error
+        run: python -m pytest tests/e2e -q --tracing retain-on-failure --screenshot only-on-failure --output tests/e2e/test-results
+      - name: Evidencia del fallo (trazas, capturas y log de la Suite)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-evidencia
+          path: |
+            tests/e2e/test-results/
+            tests/e2e/suite-e2e.log
+          retention-days: 7
 
   terraform:
     name: Validar Terraform

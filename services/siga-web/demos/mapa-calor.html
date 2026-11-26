@@ -6,7 +6,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-:root{--bg:#F6F6F2;--surface:#fff;--surface-2:#F4F4EF;--ink:#191B16;--ink-2:#5B5E56;--ink-3:#8E9189;
+:root{--bg:#F6F6F2;--surface:#fff;--surface-2:#F4F4EF;--ink:#191B16;--ink-2:#5B5E56;--ink-3:#6B6E66;
 --line:rgba(25,27,22,.10);--line-2:rgba(25,27,22,.06);--brand:#1D6B55;--brand-soft:#E7F0EC;
 --sans:"Hanken Grotesk",system-ui,sans-serif;--mono:"JetBrains Mono",monospace}
 body{font-family:var(--sans);background:var(--bg);color:var(--ink);padding:0;line-height:1.4}
@@ -33,7 +33,7 @@ body{font-family:var(--sans);background:var(--bg);color:var(--ink);padding:0;lin
 .hc{font-size:11.5px;font-weight:700;color:var(--ink);text-align:center;padding:5px 0}
 .tcol{font-family:var(--mono);font-size:9px;color:var(--ink-3);font-weight:600;display:flex;flex-direction:column;justify-content:center;padding-right:6px;text-align:right;line-height:1.2}
 .tcol b{color:var(--ink-2);font-size:10px}
-.cell{border-radius:6px;height:34px;display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:11px;font-weight:700;cursor:pointer;transition:transform .12s,box-shadow .12s;border:2px solid transparent}
+.cell{border-radius:6px;height:34px;display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:11px;font-weight:700;cursor:pointer;transition:transform .12s,box-shadow .12s;border:2px solid transparent;padding:0;width:100%}
 .cell:hover{transform:scale(1.06);box-shadow:0 4px 12px rgba(0,0,0,.16)}
 .cell.sel{border-color:var(--ink);box-shadow:0 4px 14px rgba(0,0,0,.2)}
 .panel{padding:18px 20px;display:flex;flex-direction:column;min-height:100%}
@@ -94,10 +94,13 @@ function roomsInScope(){return Object.keys(DATA.rooms).filter(k=>scope==='Todos'
 function occFrac(m,d){const rs=roomsInScope();if(!rs.length)return 0;let o=0;rs.forEach(k=>{if(DATA.rooms[k].g[m*NDAY+d]==='1')o++;});return o/rs.length;}
 function freeRooms(m,d){return roomsInScope().filter(k=>DATA.rooms[k].g[m*NDAY+d]==='0').map(k=>DATA.rooms[k]).sort((a,b)=>b.cap-a.cap);}
 function heatColor(t){ // t 0..1 occupancy
-  const stops=[[0,232,241,237],[.25,191,224,207],[.45,240,217,154],[.65,230,168,92],[1,192,96,63]];
+  const stops=[[0,232,241,237],[.25,191,224,207],[.45,240,217,154],[.65,230,168,92],[1,163,74,44]];
   for(let i=1;i<stops.length;i++){if(t<=stops[i][0]){const a=stops[i-1],b=stops[i],r=(t-a[0])/(b[0]-a[0]);
     return 'rgb('+Math.round(a[1]+(b[1]-a[1])*r)+','+Math.round(a[2]+(b[2]-a[2])*r)+','+Math.round(a[3]+(b[3]-a[3])*r)+')';}}
-  return 'rgb(192,96,63)';}
+  return 'rgb(163,74,44)';}
+// Texto blanco u oscuro según cuál contraste más con el fondo de la celda (WCAG).
+function lum(rgb){return rgb.match(/\d+/g).map(Number).map(v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4);}).reduce((s,v,i)=>s+v*[.2126,.7152,.0722][i],0);}
+function textoSobre(rgb){const l=lum(rgb);return (1.05/(l+.05))>=((l+.05)/(0.0118+.05))?'#fff':'#191B16';}
 function pickHottest(){let best=-1;for(let m=0;m<NMOD;m++)for(let d=0;d<NDAY;d++){const f=occFrac(m,d);if(f>best){best=f;sel={m,d};}}}
 
 function render(){
@@ -110,12 +113,12 @@ function render(){
     h+='<div class="tcol"><b>'+tt.m+'</b><span>'+tt.t.split(' - ')[0]+'</span></div>';
     for(let d=0;d<NDAY;d++){
       const f=occFrac(m,d), pct=Math.round(f*100);
-      const txtcol=f>.5?'#fff':'var(--ink)';
-      h+='<div class="cell'+(sel.m===m&&sel.d===d?' sel':'')+'" data-m="'+m+'" data-d="'+d+'" style="background:'+heatColor(f)+';color:'+txtcol+'">'+pct+'%</div>';
+      const bg=heatColor(f), esSel=sel.m===m&&sel.d===d;
+      h+='<button type="button" class="cell'+(esSel?' sel':'')+'" data-m="'+m+'" data-d="'+d+'" aria-pressed="'+esSel+'" aria-label="'+DATA.days[d]+' '+tt.m+' ('+tt.t+'): '+pct+'% de salas ocupadas" style="background:'+bg+';color:'+textoSobre(bg)+'">'+pct+'%</button>';
     }
   }
   heat.innerHTML=h;
-  heat.querySelectorAll('.cell').forEach(c=>c.onclick=()=>{sel={m:+c.dataset.m,d:+c.dataset.d};render();});
+  heat.querySelectorAll('.cell').forEach(c=>c.onclick=()=>{sel={m:+c.dataset.m,d:+c.dataset.d};render();const n=heat.querySelector('.cell[data-m="'+c.dataset.m+'"][data-d="'+c.dataset.d+'"]');if(n)n.focus();});
   renderPanel();
   // badge: avg occupancy in scope
   let sum=0,n=0;for(let m=0;m<NMOD;m++)for(let d=0;d<NDAY;d++){sum+=occFrac(m,d);n++;}
@@ -128,7 +131,7 @@ function renderPanel(){
   h+='<div class="pt">'+dn+' · '+tt.m+'</div>';
   h+='<div class="pc">'+tt.t+' · <b>'+free.length+' salas libres</b>'+(scope!=='Todos'?' en '+scope:'')+'</div>';
   if(free.length){
-    h+='<div class="freelist">';
+    h+='<div class="freelist" tabindex="0" role="region" aria-label="Salas libres">';
     free.forEach(r=>{h+='<div class="fr"><div><div class="rn">'+r.b+'-'+r.room+'</div><div class="rm">ocupación semanal '+r.pct+'%</div></div><span class="cap">'+r.cap+' cap.</span></div>';});
     h+='</div>';
   } else { h+='<div class="empty">Sin salas libres en este bloque.</div>'; }

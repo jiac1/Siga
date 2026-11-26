@@ -41,7 +41,7 @@
     transition: border-color .25s, background .25s;
     position: relative;
   }
-  .drop-zone:hover, .drop-zone.dragover {
+  .drop-zone:hover, .drop-zone.dragover, .drop-zone:focus-within {
     border-color: var(--accent);
     background: var(--siga-brand-soft);
   }
@@ -56,6 +56,9 @@
   .drop-icon { font-size: 3rem; margin-bottom: .8rem; }
   .drop-title { font-size: 1rem; font-weight: 600; margin-bottom: .3rem; }
   .drop-sub   { font-size: .82rem; color: var(--muted); }
+  .drop-zone:focus-within { outline: 2px solid var(--siga-brand); outline-offset: 2px; }
+  .drop-error { margin-top: .8rem; font-size: .85rem; color: var(--siga-err, #C73C2E); }
+  .drop-error:empty { display: none; }
 
   .file-info {
     display: none;
@@ -112,11 +115,12 @@
       {% csrf_token %}
 
       <div class="drop-zone" id="drop-zone">
-        <input type="file" name="archivo" id="file-input" accept=".xlsx">
+        <input type="file" name="archivo" id="file-input" accept=".xlsx" aria-labelledby="drop-title" aria-describedby="drop-sub drop-error">
         <div class="drop-icon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V5M7 10l5-5 5 5M5 20h14"/></svg></div>
-        <div class="drop-title">Arrastra tu archivo aquí</div>
-        <div class="drop-sub">o haz clic para seleccionar · Solo .xlsx</div>
+        <div class="drop-title" id="drop-title">Arrastra tu archivo aquí</div>
+        <div class="drop-sub" id="drop-sub">o haz clic para seleccionar · Solo .xlsx</div>
       </div>
+      <p class="drop-error" id="drop-error" role="alert"></p>
 
       <div class="file-info" id="file-info">
         <span class="icon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg></span>
@@ -160,9 +164,17 @@ const fileName  = document.getElementById('file-name');
 const fileRemove= document.getElementById('file-remove');
 const btnSubmit = document.getElementById('btn-submit');
 const form      = document.getElementById('upload-form');
+const dropError = document.getElementById('drop-error');
+const esXlsx    = f => /\.xlsx$/i.test(f.name);
 
 function setFile(file) {
   if (!file) return;
+  if (!esXlsx(file)) {
+    fileInput.value = '';
+    dropError.textContent = `«${file.name}» no es un archivo .xlsx. Exporta la programación desde Excel en ese formato.`;
+    return;
+  }
+  dropError.textContent = '';
   fileName.textContent = file.name;
   fileInfo.style.display = 'flex';
   dropZone.style.display = 'none';
@@ -176,10 +188,9 @@ dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover
 dropZone.addEventListener('drop', e => {
   e.preventDefault(); dropZone.classList.remove('dragover');
   const f = e.dataTransfer.files[0];
-  if (f && f.name.endsWith('.xlsx')) {
-    const dt = new DataTransfer(); dt.items.add(f); fileInput.files = dt.files;
-    setFile(f);
-  }
+  if (!f) return;
+  if (esXlsx(f)) { const dt = new DataTransfer(); dt.items.add(f); fileInput.files = dt.files; }
+  setFile(f);
 });
 
 fileRemove.addEventListener('click', () => {
@@ -187,11 +198,13 @@ fileRemove.addEventListener('click', () => {
   fileInfo.style.display = 'none';
   dropZone.style.display = '';
   btnSubmit.disabled = true;
+  fileInput.focus();
 });
 
 form.addEventListener('submit', () => {
   btnSubmit.disabled = true;
-  btnSubmit.innerHTML = '<span>⏳</span> Procesando...';
+  form.setAttribute('aria-busy', 'true');
+  btnSubmit.innerHTML = '<span class="spin" aria-hidden="true"></span> Procesando el archivo…';
 });
 </script>
 {% endblock %}

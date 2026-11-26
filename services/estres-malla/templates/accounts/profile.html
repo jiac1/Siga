@@ -10,7 +10,7 @@
   rompería con TemplateDoesNotExist si alguien la visitara directamente).
 -->
 <div class="card" style="max-width:480px">
-  <div class="card-title"><i class="ti ti-user-circle"></i> Mi perfil</div>
+  <div class="card-title"><i class="ti ti-user-circle" aria-hidden="true"></i> Mi perfil</div>
   <div class="sg" style="grid-template-columns:1fr;gap:10px">
     <div class="sr"><span class="sl2" style="width:110px">Usuario</span><span>{{ user.username }}</span></div>
     <div class="sr"><span class="sl2" style="width:110px">Nombre</span><span>{{ user.get_full_name|default:"—" }}</span></div>

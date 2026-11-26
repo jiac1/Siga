@@ -78,15 +78,21 @@
   function bloquear(modulo) {
     const capa = document.createElement("div");
     capa.setAttribute("role", "alertdialog");
-    capa.style.cssText = "position:fixed;inset:0;z-index:2000;background:rgba(16,35,56,.82);display:flex;" +
-      "align-items:center;justify-content:center;padding:16px;font-family:Segoe UI,system-ui,sans-serif";
-    capa.innerHTML = '<div style="background:#fff;border-radius:14px;max-width:440px;padding:28px">' +
-      '<h2 style="margin:0 0 8px;font-size:19px;color:#102338">Módulo no habilitado</h2>' +
-      '<p style="color:#566276;line-height:1.5;margin:0 0 16px">Tu institución no tiene licencia para este módulo ' +
-      '(<b>' + modulo + '</b>) o tu rol no permite usarlo.</p>' +
-      '<a href="' + raiz("index.html") + '" style="background:#102338;color:#fff;text-decoration:none;' +
-      'padding:10px 16px;border-radius:8px;font-weight:600">Volver a mis aplicaciones</a></div>';
+    capa.setAttribute("aria-modal", "true");
+    capa.setAttribute("aria-labelledby", "siga-bloqueo-titulo");
+    capa.setAttribute("aria-describedby", "siga-bloqueo-detalle");
+    capa.style.cssText = "position:fixed;inset:0;z-index:2000;background:rgba(18,57,46,.78);display:flex;" +
+      "align-items:center;justify-content:center;padding:16px;font-family:var(--siga-font,Segoe UI,system-ui,sans-serif)";
+    capa.innerHTML = '<div style="background:#fff;border-radius:16px;max-width:440px;padding:28px;box-shadow:0 18px 48px rgba(25,27,22,.2)">' +
+      '<h2 id="siga-bloqueo-titulo" style="margin:0 0 8px;font-size:19px;color:var(--siga-ink,#191B16)">Módulo no habilitado</h2>' +
+      '<p id="siga-bloqueo-detalle" style="color:var(--siga-ink-2,#5B5E56);line-height:1.5;margin:0 0 18px">Tu institución no tiene licencia para este módulo ' +
+      '(<b>' + String(modulo).replace(/[&<>"]/g, "") + '</b>) o tu rol no permite usarlo.</p>' +
+      '<a href="' + raiz("index.html") + '" style="display:inline-block;background:var(--siga-brand,#1D6B55);color:#fff;text-decoration:none;' +
+      'padding:10px 16px;border-radius:10px;font-weight:600">Volver a mis aplicaciones</a></div>';
+    // El resto de la página queda inerte: ni el teclado ni el lector de pantalla llegan detrás del aviso.
+    Array.prototype.forEach.call(document.body.children, (el) => { el.inert = true; });
     document.body.appendChild(capa);
+    capa.querySelector("a").focus();
   }
 
   window.SuiteAuth = {

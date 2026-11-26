@@ -5,7 +5,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-:root{--bg:#F6F6F2;--surface:#fff;--surface-2:#F4F4EF;--ink:#191B16;--ink-2:#5B5E56;--ink-3:#8E9189;
+:root{--bg:#F6F6F2;--surface:#fff;--surface-2:#F4F4EF;--ink:#191B16;--ink-2:#5B5E56;--ink-3:#6B6E66;
 --line:rgba(25,27,22,.10);--line-2:rgba(25,27,22,.06);--brand:#1D6B55;--brand-soft:#E7F0EC;
 --sans:"Hanken Grotesk",system-ui,sans-serif;--mono:"JetBrains Mono",monospace}
 body{font-family:var(--sans);background:var(--bg);color:var(--ink);padding:0;line-height:1.4}
@@ -27,7 +27,7 @@ body{font-family:var(--sans);background:var(--bg);color:var(--ink);padding:0;lin
 .fld label{font-family:var(--mono);font-size:10px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-3)}
 select{appearance:none;font-family:var(--sans);font-size:14px;font-weight:600;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:9px 36px 9px 13px;cursor:pointer;min-width:300px;
 background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='none' stroke='%235B5E56' stroke-width='2'%3E%3Cpath d='M3 5l4 4 4-4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center}
-.dl{margin-left:auto;display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--brand);background:var(--brand-soft);border:1px solid rgba(29,107,85,.16);border-radius:9px;padding:9px 14px;cursor:pointer}
+.dl{margin-left:auto;display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--brand);background:var(--brand-soft);border:1px solid rgba(29,107,85,.16);border-radius:9px;padding:9px 14px;cursor:pointer;font-family:inherit}
 .dl svg{width:15px;height:15px;stroke:var(--brand)}
 .agenda{padding:8px 26px 6px;max-height:520px;overflow-y:auto}
 .day{display:grid;grid-template-columns:64px 1fr;gap:14px;padding:14px 0;border-bottom:1px solid var(--line-2)}
@@ -59,11 +59,11 @@ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/sv
   </div>
   <div class="metrics" id="metrics"></div>
   <div class="ctrl">
-    <div class="fld"><label>Carrera</label>
+    <div class="fld"><label for="selCar">Carrera</label>
       <select id="selCar"></select></div>
-    <div class="dl" id="dl"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.9"><path d="M12 3v12M7 11l5 5 5-5M5 21h14" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="dlTxt">Solicitud de Salas (.xlsx)</span></div>
+    <button type="button" class="dl" id="dl"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.9" aria-hidden="true"><path d="M12 3v12M7 11l5 5 5-5M5 21h14" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="dlTxt" aria-live="polite">Solicitud de Salas (.xlsx)</span></button>
   </div>
-  <div class="agenda" id="agenda"></div>
+  <div class="agenda" id="agenda" tabindex="0" role="region" aria-label="Calendario de exámenes"></div>
   <div class="ft">
     <svg viewBox="0 0 24 24" fill="none" stroke-width="1.9"><path d="M9 12l2 2 4-4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="9"/></svg>
     <span><b>Integración:</b> las salas provienen del <b>Mapa de Calor (App 02)</b>. La app evita dos exámenes del mismo semestre el mismo día y respeta la capacidad de cada sala — <b>0 choques</b>.</span>

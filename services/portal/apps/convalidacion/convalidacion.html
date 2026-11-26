@@ -149,7 +149,7 @@
 
   .disclaimer{font-size:.8rem; color:#7a8896; text-align:center; margin:18px auto 0; max-width:60ch}
 
-  footer{text-align:center; color:#8896a3; font-size:.78rem; margin-top:40px}
+  footer{text-align:center; color:#66707a; font-size:.78rem; margin-top:40px}
 
   /* Toast */
   .toast{position:fixed; left:50%; bottom:26px; transform:translateX(-50%) translateY(20px);
@@ -189,7 +189,7 @@
   .porigen{min-width:0}
   .porigen-lbl{font-size:.7rem; font-weight:700; letter-spacing:.07em; text-transform:uppercase; color:var(--muted)}
   .porigen h3{margin:3px 0 0; font-size:1.05rem; font-weight:700; line-height:1.25}
-  .parch{display:block; font-size:.75rem; color:#8896a3; margin-top:2px; word-break:break-all}
+  .parch{display:block; font-size:.75rem; color:#66707a; margin-top:2px; word-break:break-all}
   .pstatus{flex:0 0 auto; font-size:.7rem; font-weight:700; text-transform:uppercase; letter-spacing:.05em; padding:4px 11px; border-radius:99px; white-space:nowrap}
   .pstatus.is-conv{background:#eafaf2; color:var(--accent-d)}
   .pstatus.is-rev{background:#fbf1e0; color:#9a661f}
@@ -349,7 +349,7 @@
 <main class="wrap">
   <div class="idbar" id="idbar"></div>
   <section class="step">
-    <div class="step-lbl"><span class="n">1</span> Carrera de destino</div>
+    <label class="step-lbl" for="selCarrera"><span class="n" aria-hidden="true">1</span> Carrera de destino</label>
     <select id="selCarrera"><option value="">Selecciona una carrera…</option></select>
   </section>
 
@@ -368,16 +368,16 @@
         <input type="text" id="otraUniTexto" placeholder="Nombre de tu universidad y carrera" style="width:100%;padding:12px;border:1.5px solid var(--line);border-radius:10px;font:inherit">
       </div>
       <div class="cat-fuente" id="fuenteOrigen"></div>
-      <div class="malla-origen" id="mallaOrigen" aria-label="Marca las asignaturas que aprobaste"></div>
+      <div class="malla-origen" id="mallaOrigen" role="group" aria-label="Marca las asignaturas que aprobaste"></div>
     </div>
   </section>
 
   <section class="step">
     <div class="step-lbl"><span class="n">3</span> Certificado de notas (opcional)</div>
-    <div class="drop" id="dropCert" tabindex="0" role="button" aria-label="Subir certificado de notas en PDF">
-      <div class="ico">⬆</div>
-      <div class="t">Arrastra tu certificado de notas aquí o haz clic para elegirlo</div>
-      <div class="s">Un solo PDF · se usa para verificar qué asignaturas aprobaste y con qué nota</div>
+    <div class="drop" id="dropCert" tabindex="0" role="button" aria-labelledby="dropCertT dropCertS">
+      <div class="ico" aria-hidden="true">⬆</div>
+      <div class="t" id="dropCertT">Arrastra tu certificado de notas aquí o haz clic para elegirlo</div>
+      <div class="s" id="dropCertS">Un solo PDF · se usa para verificar qué asignaturas aprobaste y con qué nota</div>
     </div>
     <input type="file" id="fileCert" accept="application/pdf" hidden>
     <div class="cola" id="colaCert"></div>
@@ -385,10 +385,10 @@
 
   <section class="step" id="stepPDF" hidden>
     <div class="step-lbl"><span class="n">4</span> Programas de las asignaturas (PDF)</div>
-    <div class="drop" id="drop" tabindex="0" role="button" aria-label="Subir PDF de programas">
-      <div class="ico">⬆</div>
-      <div class="t">Arrastra los PDF aquí o haz clic para elegirlos</div>
-      <div class="s">Uno o varios programas · puedes subir un PDF por asignatura, o un solo PDF con todas</div>
+    <div class="drop" id="drop" tabindex="0" role="button" aria-labelledby="dropT dropS">
+      <div class="ico" aria-hidden="true">⬆</div>
+      <div class="t" id="dropT">Arrastra los PDF aquí o haz clic para elegirlos</div>
+      <div class="s" id="dropS">Uno o varios programas · puedes subir un PDF por asignatura, o un solo PDF con todas</div>
     </div>
     <input type="file" id="file" accept="application/pdf" multiple hidden>
     <div class="cola" id="cola"></div>

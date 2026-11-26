@@ -128,7 +128,7 @@
   .card .name{font-size:11.5px;font-weight:600;line-height:1.13;color:var(--ink);
     letter-spacing:-.005em;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
   .card .meta{display:flex;align-items:center;justify-content:space-between;gap:6px}
-  .card .code{font-size:9.5px;letter-spacing:.03em;color:var(--c);font-weight:700;font-family:ui-monospace,Menlo,monospace}
+  .card .code{font-size:9.5px;letter-spacing:.03em;color:color-mix(in srgb,var(--c) 70%,#000);font-weight:700;font-family:ui-monospace,Menlo,monospace}
   .card .cr{font-size:9.5px;font-weight:700;color:var(--ink-soft);flex:none}
   body.filtering .card.dim{opacity:.26;filter:saturate(.4)}
   body.filtering .card.dim:hover{transform:none;box-shadow:none}
@@ -234,9 +234,11 @@
   .card.done .name{color:#15693a}
   .card.avail{background:#e8f1ff;box-shadow:0 0 0 2px var(--c) inset, var(--shadow)}
   .card.avail::after{content:"cursable";position:absolute;bottom:5px;right:8px;
-    font-size:8.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--c);opacity:.9}
+    font-size:8.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:color-mix(in srgb,var(--c) 70%,#000)}
   .card.avail .cr{visibility:hidden}
-  body.show-locked .card.locked{opacity:.42;filter:saturate(.5)}
+  /* Bloqueadas: se atenúan con fondo y borde, no con opacidad, para que el texto siga legible (WCAG AA) */
+  body.show-locked .card.locked{background:var(--siga-surface-2,#F4F4EF);border-style:dashed;box-shadow:none;filter:saturate(.35)}
+  body.show-locked .card.locked .name,body.show-locked .card.locked .code{color:var(--siga-ink-2,#5B5E56)}
   .dw-aprob{margin-top:16px;width:100%;appearance:none;cursor:pointer;font-family:inherit;
     font-size:13.5px;font-weight:700;padding:11px;border-radius:9px;border:1.5px solid var(--c);
     background:var(--surface);color:var(--c);transition:background .15s,color .15s}

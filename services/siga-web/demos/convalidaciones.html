@@ -5,7 +5,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-:root{--bg:#F6F6F2;--surface:#fff;--surface-2:#F4F4EF;--ink:#191B16;--ink-2:#5B5E56;--ink-3:#8E9189;
+:root{--bg:#F6F6F2;--surface:#fff;--surface-2:#F4F4EF;--ink:#191B16;--ink-2:#5B5E56;--ink-3:#6B6E66;
 --line:rgba(25,27,22,.10);--line-2:rgba(25,27,22,.06);--brand:#1D6B55;--brand-soft:#E7F0EC;--red:#B23B32;--redsoft:#f6e6e4;
 --sans:"Hanken Grotesk",system-ui,sans-serif;--mono:"JetBrains Mono",monospace}
 body{font-family:var(--sans);background:var(--bg);color:var(--ink);padding:0;line-height:1.4}
@@ -86,7 +86,7 @@ const SUG=["FITA0058", "MAT1610", "INF1000", "ECO101"];
 const MAP={}; DB.forEach(r=>MAP[r.code]=r);
 document.getElementById('badgeTxt').textContent=DB.length+' convalidaciones registradas';
 const chips=document.getElementById('chips');
-SUG.forEach(c=>{const b=document.createElement('span');b.className='chip';b.textContent=c;b.onclick=()=>{inp.value=c;search();};chips.appendChild(b);});
+SUG.forEach(c=>{const b=document.createElement('button');b.type='button';b.className='chip';b.textContent=c;b.onclick=()=>{inp.value=c;search();};chips.appendChild(b);});
 const inp=document.getElementById('inp'), res=document.getElementById('result');
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
 function search(){

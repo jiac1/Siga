@@ -1,4 +1,6 @@
 import base64
+import logging
+import zipfile
 
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render
@@ -6,6 +8,7 @@ from django.shortcuts import render
 from .procesador import procesar_archivo
 
 TAMANO_MAXIMO = 20 * 1024 * 1024  # 20 MB
+log = logging.getLogger(__name__)
 
 
 def home(request):
@@ -50,8 +53,15 @@ def procesar(request):
 
     except ValueError as e:
         return render(request, 'heatmap/home.html', {'error': str(e)})
-    except Exception as e:
-        return render(request, 'heatmap/home.html', {'error': f'Error al procesar: {str(e)}'})
+    except zipfile.BadZipFile:
+        return render(request, 'heatmap/home.html', {
+            'error': 'El archivo no es un libro de Excel válido. Ábrelo en Excel y guárdalo de nuevo como .xlsx.'})
+    except Exception:
+        # El detalle técnico queda en el log del servicio, no en la pantalla del usuario.
+        log.exception('Error inesperado al procesar %s', archivo.name)
+        return render(request, 'heatmap/home.html', {
+            'error': 'No pudimos procesar el archivo. Revisa que sea la planilla de programación '
+                     'académica (con las columnas de sala, día y horario) e inténtalo de nuevo.'})
 
 
 def descargar_excel(request):

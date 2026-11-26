@@ -64,7 +64,7 @@ input:focus { outline: none; border-color: var(--accent); box-shadow: var(--siga
 <div class="box">
   <div class="logo">
     <div class="logo-icon">
-      <i class="ti ti-chart-grid-dots" style="font-size:26px;color:#fff"></i>
+      <i class="ti ti-chart-grid-dots" aria-hidden="true" style="font-size:26px;color:#fff"></i>
     </div>
     <h1>Estrés de malla</h1>
     <p>MallaIQ · análisis de cuellos de botella de la malla curricular</p>
@@ -74,7 +74,7 @@ input:focus { outline: none; border-color: var(--accent); box-shadow: var(--siga
     {% if messages %}
       {% for m in messages %}
       <div class="alert">
-        <i class="ti ti-alert-triangle" style="font-size:15px;flex-shrink:0"></i>
+        <i class="ti ti-alert-triangle" aria-hidden="true" style="font-size:15px;flex-shrink:0"></i>
         {{ m }}
       </div>
       {% endfor %}
@@ -89,7 +89,7 @@ input:focus { outline: none; border-color: var(--accent); box-shadow: var(--siga
       <input type="password" id="password" name="password"
              required placeholder="••••••••">
       <button type="submit" class="btn">
-        <i class="ti ti-login"></i> Ingresar
+        <i class="ti ti-login" aria-hidden="true"></i> Ingresar
       </button>
     </form>
   </div>

@@ -7,7 +7,7 @@
 {% endblock %}
 {% block topbar_actions %}
 <a href="{% url 'malla:carrera_detail' carrera.pk %}" class="btn btn-secondary btn-sm">
-  <i class="ti ti-arrow-left"></i> Volver
+  <i class="ti ti-arrow-left" aria-hidden="true"></i> Volver
 </a>
 {% endblock %}
 
@@ -18,7 +18,7 @@
 
     <!-- Período -->
     <div class="card">
-      <div class="card-title"><i class="ti ti-calendar"></i> Período académico</div>
+      <div class="card-title"><i class="ti ti-calendar" aria-hidden="true"></i> Período académico</div>
       <div class="form-group" style="margin:0">
         <label class="form-label">Período (ej: 202510, 202620)</label>
         <input type="text" name="periodo" class="form-input"
@@ -29,7 +29,7 @@
 
     <!-- Archivos -->
     <div class="card">
-      <div class="card-title"><i class="ti ti-file-spreadsheet"></i> Archivos Excel</div>
+      <div class="card-title"><i class="ti ti-file-spreadsheet" aria-hidden="true"></i> Archivos Excel</div>
       <div class="g2">
 
         <!-- Malla -->
@@ -37,7 +37,7 @@
           <label class="form-label">1. Malla curricular</label>
           <div class="upload-zone" id="zona-malla"
                onclick="document.getElementById('id_malla').click()">
-            <i class="ti ti-table"></i>
+            <i class="ti ti-table" aria-hidden="true"></i>
             <p>Clic para seleccionar</p>
             <p style="font-size:10px;margin-top:3px;color:var(--t3)">
               Malla_ICF_UNAB12210.xlsx
@@ -47,7 +47,7 @@
           <input type="file" id="id_malla" name="archivo_malla" accept=".xlsx,.xls"
                  onchange="mostrarNombre(this,'nombre-malla','zona-malla'); limpiarMallaCatalogo();">
           <button type="button" id="btnMallaExistente" class="btn btn-secondary btn-sm" style="margin-top:8px;width:100%">
-            <i class="ti ti-list"></i> O elegir una malla ya cargada en la Suite
+            <i class="ti ti-list" aria-hidden="true"></i> O elegir una malla ya cargada en la Suite
           </button>
           <input type="hidden" name="malla_slug" id="malla_slug" value="">
         </div>
@@ -57,7 +57,7 @@
           <label class="form-label">2. Actas / tasas de reprobación</label>
           <div class="upload-zone" id="zona-actas"
                onclick="document.getElementById('id_actas').click()">
-            <i class="ti ti-file-analytics"></i>
+            <i class="ti ti-file-analytics" aria-hidden="true"></i>
             <p>Clic para seleccionar</p>
             <p style="font-size:10px;margin-top:3px;color:var(--t3)">
               ICF_Varas_Malla_..._proyección.xlsx
@@ -73,7 +73,7 @@
 
     <!-- Formato esperado -->
     <div class="card">
-      <div class="card-title"><i class="ti ti-info-circle"></i> Formato de archivos</div>
+      <div class="card-title"><i class="ti ti-info-circle" aria-hidden="true"></i> Formato de archivos</div>
       <div class="g2" style="font-size:11px;color:var(--t2)">
         <div>
           <strong style="display:block;margin-bottom:4px">malla.xlsx — Hoja 1</strong>
@@ -101,10 +101,10 @@
     <!-- Botón -->
     <div style="display:flex;gap:10px;align-items:center">
       <button type="submit" class="btn btn-primary" id="btnSubmit">
-        <i class="ti ti-cpu"></i> Generar análisis
+        <i class="ti ti-cpu" aria-hidden="true"></i> Generar análisis
       </button>
       <span id="procesando" style="display:none;font-size:12px;color:var(--t2)">
-        <i class="ti ti-loader-2" style="animation:spin 1s linear infinite;display:inline-block"></i>
+        <i class="ti ti-loader-2" aria-hidden="true" style="animation:spin 1s linear infinite;display:inline-block"></i>
         Procesando…
       </span>
     </div>

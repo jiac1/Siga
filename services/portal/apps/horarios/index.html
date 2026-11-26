@@ -23,7 +23,7 @@
 <script src="../../shared/suite-bar.js" data-app="Generador de Horarios"></script>
 <script src="../../shared/malla-picker.js"></script>
 <script src="uctp-solver.js"></script>
-<div class="wrap">
+<main class="wrap" id="contenido">
 
   <header class="app">
     <div class="logo">
@@ -32,10 +32,6 @@
     <div class="titles">
       <h1>Generador de Horarios</h1>
       <p>Carga el archivo de datos y la malla, elige <b>programa</b> y <b>semestre</b>, y arma horarios sin topes.</p>
-    </div>
-    <div class="usecount" id="useCount" title="Veces que se han generado horarios (total de todos los usuarios)" style="display:none">
-      <svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></svg>
-      Usado <b>—</b> veces
     </div>
   </header>
 
@@ -116,8 +112,8 @@
     <div class="grid-scroll"><div id="gridHost"></div></div>
   </div>
 
-</div>
-<div class="toast" id="toast"></div>
+</main>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="app.js" defer></script>
 </body>
