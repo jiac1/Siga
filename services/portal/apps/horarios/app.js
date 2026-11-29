@@ -1,33 +1,24 @@
 // ============================================================
-// CONFIG (espejo del Python)
+// CONFIG
 // ============================================================
+// Colores de texto por asignatura: todos con contraste ≥ 4,5:1 sobre blanco y sobre
+// el resaltado de búsqueda (WCAG AA). Los colores puros anteriores (#FF9900, #00CED1…)
+// eran ilegibles en la grilla.
 const COLOR_PALETTE = [
-  "#FF0000","#0000FF","#008000","#FF9900","#800080","#008080",
-  "#8B4513","#000080","#B22222","#228B22","#FF1493","#708090",
-  "#FF4500","#2E8B57","#4B0082","#A0522D","#20B2AA","#DAA520",
-  "#DC143C","#00CED1","#6A5ACD","#CD5C5C","#2F4F4F","#8A2BE2",
-  "#FF8C00","#3CB371","#1E90FF","#C71585","#556B2F","#9932CC"
+  "#B3261E","#1A56A6","#1F6B40","#9A4A00","#6B2FA0","#00696B",
+  "#7A4419","#283593","#A0153E","#2E6B1F","#AD1457","#455A64",
+  "#B33A00","#00695C","#4A148C","#6D4C41","#0B6E99","#8A5A00",
+  "#C2185B","#37474F","#5E35B1","#00796B","#8E2318","#3949AB"
 ];
-const MODULOS_HORARIOS = {
-  1:"08:30 - 09:15", 2:"09:25 - 10:10", 3:"10:20 - 11:05", 4:"11:15 - 12:00",
-  5:"12:10 - 12:55", 6:"13:05 - 13:50", 7:"14:00 - 14:45", 8:"14:50 - 15:35",
-  9:"15:50 - 16:35",10:"16:45 - 17:30",11:"17:40 - 18:25",12:"18:35 - 19:20",
- 13:"19:30 - 20:15",14:"20:25 - 21:10",15:"19:00 - 19:45",16:"19:45 - 20:30",
- 17:"20:40 - 21:25",18:"21:25 - 22:10",19:"22:20 - 23:05",20:"23:05 - 23:50"
-};
+// La grilla de módulos vive en el motor (uctp-solver.js), que también sabe qué módulos
+// se cruzan en la hora real.
+const MODULOS_HORARIOS = window.SuiteUCTP.MODULOS_HORARIOS;
 const DIAS = ["Lunes","Martes","Miércoles","Jueves","Viernes","Sábado"];
 const DIAS_COL = {LUNES:"Lunes",MARTES:"Martes",MIERCOLES:"Miércoles",JUEVES:"Jueves",VIERNES:"Viernes",SABADO:"Sábado"};
 const HORARIO_RE = /\.?\s*(Lu|Lun|Lunes|Ma|Mar|Martes|Mi|Mie|Mié|Miercoles|Miércoles|Ju|Jue|Jueves|Vi|Vie|Viernes|Sa|Sab|Sábado)\s+(\d{1,2})\s*-\s*(\d{1,2})/gi;
 // Formato "Programación Académica" (Banner/syaproa): horas de reloj de 3-4 dígitos, p.ej. ".Ju 0830 - 1200"
 const HORARIO_CLOCK_RE = /\.?\s*(Lu|Lun|Lunes|Ma|Mar|Martes|Mi|Mie|Mié|Miercoles|Miércoles|Ju|Jue|Jueves|Vi|Vie|Viernes|Sa|Sab|Sábado)\s+(\d{3,4})\s*-\s*(\d{3,4})/gi;
-const MODULOS_RANGOS_MIN = (()=>{
-  const out = {};
-  for(const [k,v] of Object.entries(MODULOS_HORARIOS)){
-    const m = v.match(/(\d{2}):(\d{2})\s*-\s*(\d{2}):(\d{2})/);
-    if(m) out[k] = { ini:(+m[1])*60+(+m[2]), fin:(+m[3])*60+(+m[4]) };
-  }
-  return out;
-})();
+const MODULOS_RANGOS_MIN = window.SuiteUCTP.MODULOS_MIN;
 function hhmmAMinutos(s){
   s = String(s||"").trim();
   if(!/^\d{3,4}$/.test(s)) return null;
@@ -36,13 +27,27 @@ function hhmmAMinutos(s){
   if(isNaN(h)||isNaN(m)) return null;
   return h*60+m;
 }
+// Módulos que caben en un rango de reloj. Las familias diurna (M1–M14) y vespertina
+// (M15–M20) se superponen entre 18:35 y 21:10, así que un bloque se asigna a UNA sola
+// familia: la que cubre más minutos del rango (empate: la que parte más cerca de la hora
+// de inicio). Antes ".Lu 1900 - 2030" quedaba en M13 y en M15–M16 a la vez.
 function modulosEnRangoHorario(iniMin, finMin){
   const TOL = 6; // minutos de tolerancia para pequeños desajustes de horario
-  const mods = [];
-  for(const [k,r] of Object.entries(MODULOS_RANGOS_MIN)){
-    if(r.ini >= iniMin - TOL && r.fin <= finMin + TOL) mods.push(+k);
-  }
-  return mods;
+  const familia = (desde, hasta)=>{
+    const mods = [];
+    for(let k=desde;k<=hasta;k++){
+      const r = MODULOS_RANGOS_MIN[k];
+      if(r.ini >= iniMin - TOL && r.fin <= finMin + TOL) mods.push(k);
+    }
+    const cubre = mods.reduce((s,k)=>s + MODULOS_RANGOS_MIN[k].fin - MODULOS_RANGOS_MIN[k].ini, 0);
+    const desfase = mods.length ? Math.abs(MODULOS_RANGOS_MIN[mods[0]].ini - iniMin) : Infinity;
+    return {mods, cubre, desfase};
+  };
+  const d = familia(1,14), v = familia(15,20);
+  if(!v.mods.length) return d.mods;
+  if(!d.mods.length) return v.mods;
+  if(v.cubre !== d.cubre) return v.cubre > d.cubre ? v.mods : d.mods;
+  return v.desfase < d.desfase ? v.mods : d.mods;
 }
 
 function dayKey(tok){
@@ -468,7 +473,7 @@ function etiquetaDeFila(row, salaOverride){
   const cupos= String(row.CUPOS||"").trim();
   const inscritos = String(row.INSCRITOS??"").trim();
 
-  let main = nrc ? `${code}, ${secc}, NRC ${nrc}, ${tipo}` : `${code}, ${secc}, ${tipo}`;
+  const main = [code, secc, nrc ? `NRC ${nrc}` : "", tipo].filter(Boolean).join(", ");
   const extras = [];
   if(prof) extras.push(rut ? `${prof} (${rut})` : prof);
   if(sala) extras.push(sala);
@@ -571,8 +576,9 @@ function construirGrillaCompleta(filas){
 function construirSecciones(filas){
   // agrupa por NRC -> seccion con union de slots, actividades, filas
   const byNrc = {};
+  let sinNrc = 0;
   for(const row of filas){
-    const nrc = String(row.NRC||"").trim() || ("__"+Math.random());
+    const nrc = String(row.NRC||"").trim() || ("__sin-nrc-"+(++sinNrc));
     const sl = slotsDeFila(row);
     if(!sl.size) continue;
     if(!byNrc[nrc]) byNrc[nrc] = {nrc, curso:String(row.CURSO||"").trim(), seccion:String(row.SECCION||"").trim(),
@@ -638,7 +644,9 @@ function opcionesPorCurso(secciones){
   return opciones;
 }
 
-function disjoint(a,b){ for(const x of a) if(b.has(x)) return true; return false; }
+// OJO: pese al nombre histórico, devuelve true cuando HAY tope (mismo módulo o módulos
+// cuyas horas se cruzan). Delegado al motor para que app y solver usen la misma regla.
+function disjoint(a,b){ return window.SuiteUCTP.seSolapan(a,b); }
 
 // Construye UN horario completo sin topes eligiendo una opción por curso.
 function construirHorarioSinTopes(cursos, dispoPorCurso){
@@ -772,8 +780,13 @@ function vacantesSinTope(filas){
   const cursosSlot = Object.keys(opciones).filter(c=>opciones[c].length>0);
 
   // ¿existe un horario completo sin topes donde `curso` use una opción que cumpla `pred`?
+  // Devuelve true / false, o null si se agotó el presupuesto de búsqueda (oferta muy
+  // grande): en ese caso la sección no se suma y el total se informa como cota inferior.
+  const PRESUPUESTO_NODOS = 20000;
   function existe(curso, pred){
+    let nodos = 0, agotado = false;
     function bt(i, usados){
+      if(++nodos > PRESUPUESTO_NODOS){ agotado = true; return false; }
       if(i===cursosSlot.length) return true;
       const c = cursosSlot[i];
       let opts = opciones[c];
@@ -782,10 +795,12 @@ function vacantesSinTope(filas){
         if(disjoint(op.slots, usados)) continue;   // disjoint()==true => se solapan
         const nu = new Set(usados); op.slots.forEach(x=>nu.add(x));
         if(bt(i+1, nu)) return true;
+        if(agotado) return false;
       }
       return false;
     }
-    return bt(0, new Set());
+    const ok = bt(0, new Set());
+    return ok ? true : (agotado ? null : false);
   }
 
   // NRC por curso desde las filas (incluye secciones sin horario, p.ej. asíncronas)
@@ -797,7 +812,7 @@ function vacantesSinTope(filas){
   }
   for(const s of secciones) slotsNrc[s.nrc] = s.slots.size;
 
-  const vac = {}, insc = {};
+  const vac = {}, insc = {}, parcial = {};
   for(const [curso, nrcSet] of Object.entries(nrcsPorCurso)){
     let totalVac = 0, totalInsc = 0;
     const slotted = cursosSlot.includes(curso);
@@ -806,11 +821,12 @@ function vacantesSinTope(filas){
       if(!slotted)              cabe = true;   // asignatura sin horario: nunca choca
       else if(!slotsNrc[nrc])   cabe = true;   // sección sin horario: no puede chocar
       else                      cabe = existe(curso, op=>op.secs.some(s=>s.nrc===nrc));
-      if(cabe){ totalVac += (cupos[nrc]||0); totalInsc += (inscritos[nrc]||0); }
+      if(cabe === null) parcial[curso] = true;
+      if(cabe === true){ totalVac += (cupos[nrc]||0); totalInsc += (inscritos[nrc]||0); }
     }
     vac[curso] = totalVac; insc[curso] = totalInsc;
   }
-  return {vac, insc};
+  return {vac, insc, parcial};
 }
 
 // ============================================================
@@ -832,13 +848,16 @@ function gridToHTML(g){
   for(const d of DIAS) h += `<th>${d}</th>`;
   h += '</tr></thead><tbody>';
   for(let m=1;m<=20;m++){
+    if(m===15){
+      h += `<tr class="sep-vesp"><td colspan="${DIAS.length+2}">Jornada vespertina (M15–M20) · sus horas se cruzan con M12–M14, y esos cruces cuentan como tope</td></tr>`;
+    }
     h += `<tr><td class="mod">${m}</td><td class="hora">${MODULOS_HORARIOS[m]}</td>`;
     for(const d of DIAS){
       const evs = g[d][m];
       if(!evs.length){ h += '<td class="cell empty"></td>'; continue; }
       const inner = evs.map(lbl=>{
         const col = colorDe(codigoDeLabel(lbl));
-        return `<span class="ev" style="color:${col}" data-l="${lbl.toLowerCase().replace(/"/g,'&quot;')}">${escapeHtml(lbl)}</span>`;
+        return `<span class="ev" style="color:${col}" data-l="${escapeHtml(lbl.toLowerCase())}">${escapeHtml(lbl)}</span>`;
       }).join("");
       h += `<td class="cell">${inner}</td>`;
     }
@@ -847,7 +866,11 @@ function gridToHTML(g){
   h += '</tbody></table>';
   return h;
 }
-function escapeHtml(s){return String(s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));}
+// Todo texto que viene de los archivos (códigos, nombres, programas, menciones, salas)
+// pasa por aquí antes de entrar a innerHTML, también dentro de atributos.
+function escapeHtml(s){
+  return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
 
 function construirGlosa(filas, mencion){
   const set = {};
@@ -903,26 +926,34 @@ function renderLegend(filas, mencion){
     if(!c) continue;
     if(!set[c]) set[c] = {nombre:String(r.NOMBRE_CURSO||"").trim(), sem: MALLA?semestreDe(c,mencion):null};
   }
-  const {vac, insc} = vacantesSinTope(filas);
+  const {vac, insc, parcial} = vacantesSinTope(filas);
   const entries = Object.entries(set).sort((a,b)=>a[0].localeCompare(b[0]));
-  RESUMEN_VAC = entries.map(([c,info])=>({code:c, nombre:info.nombre, sem:info.sem, vac:vac[c]||0, insc:insc[c]||0}));
+  RESUMEN_VAC = entries.map(([c,info])=>({code:c, nombre:info.nombre, sem:info.sem, vac:vac[c]||0, insc:insc[c]||0, parcial:!!parcial[c]}));
   const host = document.getElementById("legend");
   host.innerHTML = entries.map(([c,info])=>{
     const col = colorDe(c);
-    const sem = info.sem!=null ? `<span class="sem">· ${info.sem}°</span>` : "";
+    const sem = info.sem!=null ? `<span class="sem">· ${escapeHtml(info.sem)}°</span>` : "";
     const n = vac[c]||0;
-    const v = `<span class="vac" title="Cupos de las secciones que caben sin chocar con las otras asignaturas del semestre">· ${n} vac. sin tope</span>`;
-    return `<span class="it"><span class="sw" style="background:${col}"></span><b>${c}</b> ${escapeHtml(info.nombre)} ${sem} ${v}</span>`;
+    const titulo = parcial[c]
+      ? "Al menos estos cupos caben sin chocar con las otras asignaturas (la oferta es muy grande para revisar todas las combinaciones)"
+      : "Cupos de las secciones que caben sin chocar con las otras asignaturas del semestre";
+    const v = `<span class="vac" title="${titulo}">· ${parcial[c] ? "≥ " : ""}${n} vac. sin tope</span>`;
+    return `<span class="it"><span class="sw" aria-hidden="true" style="background:${col}"></span><b>${escapeHtml(c)}</b> ${escapeHtml(info.nombre)} ${sem} ${v}</span>`;
   }).join("");
 }
 
 function renderTabs(){
   const host = document.getElementById("tabs");
-  host.innerHTML = TABS.map((t,i)=>`<button class="tab ${i===activeTab?'active':''}" data-i="${i}">${t.name}</button>`).join("");
+  host.innerHTML = TABS.map((t,i)=>
+    `<button type="button" class="tab ${i===activeTab?'active':''}" aria-pressed="${i===activeTab}" data-i="${i}">${escapeHtml(t.name)}</button>`
+  ).join("");
   host.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{activeTab=+b.dataset.i;paintActive();});
 }
 function paintActive(){
-  document.querySelectorAll(".tab").forEach((b,i)=>b.classList.toggle("active",i===activeTab));
+  document.querySelectorAll(".tab").forEach((b,i)=>{
+    b.classList.toggle("active",i===activeTab);
+    b.setAttribute("aria-pressed", String(i===activeTab));
+  });
   const cur = TABS[activeTab];
   document.getElementById("gridHost").innerHTML = gridToHTML(cur.grid);
   const bar = document.getElementById("uctpBar");
@@ -1018,7 +1049,7 @@ async function exportarExcel(){
         cNom.font={name:"Calibri",size:10}; cNom.alignment={vertical:"middle",wrapText:true}; cNom.border=border;
         cSem.value = (r.sem!=null) ? (r.sem+"°") : "";
         cSem.font={name:"Calibri",size:10}; cSem.alignment={horizontal:"center",vertical:"middle"}; cSem.border=border;
-        cVac.value = r.vac;
+        cVac.value = r.parcial ? `≥ ${r.vac}` : r.vac;
         cVac.font={name:"Calibri",size:10,bold:esMin, color: esMin?{argb:"FFC00000"}:undefined};
         cVac.alignment={horizontal:"center",vertical:"middle"}; cVac.border=border;
         cInsc.value = r.insc;
@@ -1131,7 +1162,9 @@ async function exportarExcel(){
     const blob = new Blob([buf], {type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
-    a.href=url; a.download=`Horario_${prog}${semTxt}.xlsx`;
+    // El programa y la mención vienen del archivo: solo caracteres seguros en el nombre.
+    const seguro = s => String(s).replace(/[^0-9A-Za-z_-]+/g,"").slice(0,60);
+    a.href=url; a.download=`Horario_${seguro(prog) || "programa"}${seguro(semTxt)}.xlsx`;
     document.body.appendChild(a); a.click(); a.remove();
     URL.revokeObjectURL(url);
     toast("Excel descargado con colores.");
@@ -1194,9 +1227,10 @@ function generar(){
         } else {
           auditBox.className = "audit-box";
           auditBox.style.display = "block";
+          const cuando = c => `${c.dia} M${c.modulo}${c.moduloCruce ? ` ↔ M${c.moduloCruce}` : ""}`;
           const resumen = [
-            ...aud.salas.slice(0, 4).map(c => `Sala ${c.recurso} (${c.dia} M${c.modulo}: NRCs ${c.nrcs.join(", ")})`),
-            ...aud.docentes.slice(0, 4).map(c => `Docente ${c.recurso} (${c.dia} M${c.modulo}: NRCs ${c.nrcs.join(", ")})`)
+            ...aud.salas.slice(0, 4).map(c => `Sala ${c.recurso} (${cuando(c)}: NRCs ${c.nrcs.join(", ")})`),
+            ...aud.docentes.slice(0, 4).map(c => `Docente ${c.recurso} (${cuando(c)}: NRCs ${c.nrcs.join(", ")})`)
           ].join(" · ");
           auditBox.textContent = `Auditoría UCTP: ${nSalas} conflicto(s) de sala (H2) y ${nDoc} conflicto(s) de docente (H3) detectados. ${resumen}`;
         }
@@ -1237,10 +1271,10 @@ function generar(){
         : `Listo: horario completo de ${nCursos} curso(s).`;
       toast("Horarios generados.");
     }catch(e){
-      hint.textContent = "Error: "+e.message;
-      hint.classList.add("err");
-      toast("Ocurrió un error.", true);
       console.error(e);
+      mostrarHint(e instanceof ErrorArchivo ? e.message
+        : "No se pudieron generar los horarios por un error inesperado. Revisa el archivo de datos o prueba con otro semestre.", true);
+      toast("Ocurrió un error.", true);
     }
   }, 30);
 }
@@ -1248,21 +1282,35 @@ function generar(){
 // ============================================================
 // UI: CARGA DE ARCHIVOS
 // ============================================================
+// La zona es un <label for> del input (visualmente oculto pero enfocable), así que el
+// clic, el teclado (Tab + Enter/Espacio) y los lectores de pantalla abren el selector.
 function setupDrop(dropId, inputId, onFile){
   const drop = document.getElementById(dropId), input = document.getElementById(inputId);
-  drop.onclick = ()=>input.click();
-  input.onchange = ()=>{ if(input.files[0]) onFile(input.files[0]); };
+  input.onchange = ()=>{ if(input.files[0]) onFile(input.files[0]); input.value = ""; };
   ["dragenter","dragover"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add("drag");}));
   ["dragleave","drop"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove("drag");}));
   drop.addEventListener("drop",e=>{ if(e.dataTransfer.files[0]) onFile(e.dataTransfer.files[0]); });
 }
+// Error con mensaje pensado para la persona usuaria (se muestra tal cual).
+class ErrorArchivo extends Error {}
 function readWorkbook(file){
+  if(!/\.(xlsx|xls)$/i.test(file.name||"")){
+    return Promise.reject(new ErrorArchivo(`«${file.name}» no es un Excel. Sube un archivo .xlsx (o .xls).`));
+  }
   return new Promise((res,rej)=>{
     const r = new FileReader();
-    r.onload = e=>{ try{ res(XLSX.read(new Uint8Array(e.target.result), {type:"array"})); }catch(err){ rej(err); } };
-    r.onerror = ()=>rej(new Error("No se pudo leer el archivo."));
+    r.onload = e=>{
+      try{ res(XLSX.read(new Uint8Array(e.target.result), {type:"array"})); }
+      catch(err){ console.error(err); rej(new ErrorArchivo(`No pude abrir «${file.name}»: el archivo está dañado o no es un Excel válido.`)); }
+    };
+    r.onerror = ()=>rej(new ErrorArchivo("No se pudo leer el archivo."));
     r.readAsArrayBuffer(file);
   });
+}
+function mensajeDe(e){
+  return (e instanceof ErrorArchivo || /^(No |La |Formato )/.test(e.message||""))
+    ? e.message
+    : "Ocurrió un error inesperado al procesar el archivo. Revisa que sea la programación académica exportada de Banner.";
 }
 
 function poblarProgramas(){
@@ -1270,7 +1318,10 @@ function poblarProgramas(){
   for(const r of DATA_ROWS) for(const t of progTokens(r.RESTRICCIONES_PROGRAMA)) cont[t]=(cont[t]||0)+1;
   const sel = document.getElementById("selProg");
   const ordenados = Object.entries(cont).sort((a,b)=>a[0].localeCompare(b[0]));
-  sel.innerHTML = ordenados.map(([p,n])=>`<option value="${p}">${p} (${n})</option>`).join("");
+  if(!ordenados.length){
+    throw new ErrorArchivo("El archivo no trae la columna «Restric. Cod.Programa» (o viene vacía): no sé a qué programa pertenece cada sección.");
+  }
+  sel.innerHTML = ordenados.map(([p,n])=>`<option value="${escapeHtml(p)}">${escapeHtml(p)} (${n})</option>`).join("");
   sel.disabled = false;
   if(PROG_AUTO && cont[PROG_AUTO]) sel.value = PROG_AUTO;
   poblarSemestres();
@@ -1300,7 +1351,7 @@ function poblarRangos(){
   wrap.style.display = "";
   sel.innerHTML = '<option value="TODOS">Todos los rangos</option>' + entries.map(e=>{
     const corto = (e.dias!=null && e.dias<=10) ? " ⚠ corto" : "";
-    return `<option value="${e.k}">${fmtDDMM(e.ini)} → ${fmtDDMM(e.fin)} (${e.n})${corto}</option>`;
+    return `<option value="${escapeHtml(e.k)}">${escapeHtml(fmtDDMM(e.ini))} → ${escapeHtml(fmtDDMM(e.fin))} (${e.n})${corto}</option>`;
   }).join("");
   sel.disabled = false;
   sel.value = "TODOS";
@@ -1334,7 +1385,7 @@ function poblarMenciones(){
   }
   wrap.style.display = "";
   sel.innerHTML = '<option value="">(sin mención / tronco común)</option>'
-    + MALLA.mencionesList.map(m=>`<option value="${m}">${m}</option>`).join("");
+    + MALLA.mencionesList.map(m=>`<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join("");
   sel.disabled = false;
 }
 
@@ -1342,42 +1393,86 @@ function actualizarBoton(){
   document.getElementById("btnGen").disabled = !DATA_ROWS;
 }
 
+function mostrarHint(msg, esError){
+  const hint = document.getElementById("hint");
+  hint.textContent = msg;
+  hint.classList.toggle("err", !!esError);
+}
+
+function cargarDatos(wb, nombre){
+  const filas = parseDataFile(wb);
+  if(!filas.length) throw new ErrorArchivo(`«${nombre}» no trae secciones: la tabla está vacía.`);
+  const conHorario = filas.filter(r=>segmentosDeFila(r).length).length;
+  const previas = DATA_ROWS;
+  DATA_ROWS = filas;
+  try{ poblarProgramas(); }
+  catch(e){ DATA_ROWS = previas; if(previas) poblarProgramas(); throw e; }
+  document.getElementById("dropData").classList.add("ok");
+  document.getElementById("chipData").textContent = nombre;
+  poblarRangos();
+  actualizarBoton();
+  const sinHorario = filas.length - conHorario;
+  const extra = sinHorario ? ` ${sinHorario} de ${filas.length} filas no traen un horario reconocible (se listan, pero no ocupan módulos).` : "";
+  mostrarHint((MALLA
+    ? "Listo. Elige programa y semestre, y genera."
+    : "Datos cargados. Carga la malla para filtrar por semestre, o genera con todos los cursos del programa.") + extra);
+}
+
+function cargarMalla(wb, nombre){
+  const malla = parseMallaFile(wb);
+  const nCodigos = Object.keys(malla.base).length + Object.values(malla.menciones).reduce((s,m)=>s+Object.keys(m).length,0);
+  if(!nCodigos) throw new ErrorArchivo(`No encontré asignaturas en «${nombre}». La malla necesita columnas Semestre y Código (o bloques "1 SEM" con sus asignaturas).`);
+  MALLA = malla;
+  for(const k in _mallaKeyCache) delete _mallaKeyCache[k];
+  const m = nombre.match(/UNAB\d+/i);
+  if(m) PROG_AUTO = m[0].toUpperCase();
+  document.getElementById("dropMalla").classList.add("ok");
+  document.getElementById("chipMalla").textContent = nombre;
+  poblarMenciones();
+  if(DATA_ROWS){ poblarProgramas(); }
+  toast(MALLA.mencionesList.length
+    ? `Malla cargada: filtro por semestre y mención habilitado (${MALLA.mencionesList.length} menciones detectadas).`
+    : "Malla cargada: filtro por semestre habilitado.");
+}
+
 setupDrop("dropData","fileData", async file=>{
-  try{
-    const wb = await readWorkbook(file);
-    DATA_ROWS = parseDataFile(wb);
-    document.getElementById("dropData").classList.add("ok");
-    document.getElementById("chipData").textContent = file.name;
-    poblarProgramas();
-    poblarRangos();
-    actualizarBoton();
-    document.getElementById("hint").textContent = MALLA
-      ? "Listo. Elige programa y semestre, y genera."
-      : "Datos cargados. Carga la malla para filtrar por semestre, o genera con todos los cursos del programa.";
-    document.getElementById("hint").classList.remove("err");
-  }catch(e){
-    toast(e.message, true);
-    document.getElementById("hint").textContent = "Error al leer datos: "+e.message;
-    document.getElementById("hint").classList.add("err");
+  try{ cargarDatos(await readWorkbook(file), file.name); }
+  catch(e){
+    console.error(e);
+    toast("No se pudo cargar el archivo de datos.", true);
+    mostrarHint(mensajeDe(e), true);
   }
 });
 
 setupDrop("dropMalla","fileMalla", async file=>{
+  try{ cargarMalla(await readWorkbook(file), file.name); }
+  catch(e){
+    console.error(e);
+    toast("No se pudo cargar la malla.", true);
+    mostrarHint(mensajeDe(e), true);
+  }
+});
+
+// Archivos de ejemplo (los mismos que se pueden descargar como formato de referencia).
+document.getElementById("btnEjemplo").addEventListener("click", async ()=>{
+  const btn = document.getElementById("btnEjemplo");
+  btn.disabled = true;
   try{
-    const wb = await readWorkbook(file);
-    MALLA = parseMallaFile(wb);
-    for(const k in _mallaKeyCache) delete _mallaKeyCache[k];
-    const m = file.name.match(/UNAB\d+/i);
-    if(m) PROG_AUTO = m[0].toUpperCase();
-    document.getElementById("dropMalla").classList.add("ok");
-    document.getElementById("chipMalla").textContent = file.name;
-    poblarMenciones();
-    if(DATA_ROWS){ poblarProgramas(); }
-    toast(MALLA.mencionesList.length
-      ? `Malla cargada: filtro por semestre y mención habilitado (${MALLA.mencionesList.length} menciones detectadas).`
-      : "Malla cargada: filtro por semestre habilitado.");
+    const leer = async nombre=>{
+      const r = await fetch("ejemplos/"+nombre);
+      if(!r.ok) throw new ErrorArchivo("No pude descargar los archivos de ejemplo.");
+      return XLSX.read(new Uint8Array(await r.arrayBuffer()), {type:"array"});
+    };
+    cargarMalla(await leer("malla_horarios_prueba.xlsx"), "malla_horarios_prueba.xlsx");
+    cargarDatos(await leer("horarios_prueba.xlsx"), "horarios_prueba.xlsx");
+    mostrarHint("Ejemplo cargado: programa ICINF, 2° semestre. Pulsa «Generar horarios».");
+    const sel = document.getElementById("selSem");
+    if([...sel.options].some(o=>o.value==="2")) sel.value = "2";
   }catch(e){
-    toast(e.message, true);
+    console.error(e);
+    mostrarHint(mensajeDe(e), true);
+  }finally{
+    btn.disabled = false;
   }
 });
 

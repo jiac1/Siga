@@ -6,9 +6,43 @@
  * audita conflictos duros de sala (H2) y docente (H3) sobre la oferta cargada,
  * y optimiza combinaciones de horario sin topes (H1 = 0) mediante Branch-and-Bound
  * con ordenamiento MRV y cota inferior matemáticamente admisible.
+ *
+ * Diferencia con el motor Python: la grilla UNAB tiene dos familias de módulos que se
+ * superponen en la hora real (diurnos M1–M14 y vespertinos M15–M20; p.ej. M13 19:30–20:15
+ * y M16 19:45–20:30). Aquí dos bloques chocan si comparten módulo O si sus horas se cruzan,
+ * de modo que un horario "sin topes" nunca junta una clase diurna tardía con una vespertina.
  */
 (function (global) {
   "use strict";
+
+  /** Grilla oficial de módulos UNAB (número → "HH:MM - HH:MM"). */
+  const MODULOS_HORARIOS = Object.freeze({
+    1: "08:30 - 09:15", 2: "09:25 - 10:10", 3: "10:20 - 11:05", 4: "11:15 - 12:00",
+    5: "12:10 - 12:55", 6: "13:05 - 13:50", 7: "14:00 - 14:45", 8: "14:50 - 15:35",
+    9: "15:50 - 16:35", 10: "16:45 - 17:30", 11: "17:40 - 18:25", 12: "18:35 - 19:20",
+    13: "19:30 - 20:15", 14: "20:25 - 21:10", 15: "19:00 - 19:45", 16: "19:45 - 20:30",
+    17: "20:40 - 21:25", 18: "21:25 - 22:10", 19: "22:20 - 23:05", 20: "23:05 - 23:50"
+  });
+
+  /** Módulo → {ini, fin} en minutos desde medianoche. */
+  const MODULOS_MIN = (() => {
+    const out = {};
+    for (const [k, v] of Object.entries(MODULOS_HORARIOS)) {
+      const m = v.match(/(\d{2}):(\d{2})\s*-\s*(\d{2}):(\d{2})/);
+      out[k] = { ini: (+m[1]) * 60 + (+m[2]), fin: (+m[3]) * 60 + (+m[4]) };
+    }
+    return Object.freeze(out);
+  })();
+
+  /** Módulo → otros módulos cuya hora se cruza con él (no incluye el mismo). */
+  const CHOQUES = (() => {
+    const out = {};
+    for (const a of Object.keys(MODULOS_MIN)) {
+      out[a] = Object.keys(MODULOS_MIN).filter(b => b !== a &&
+        MODULOS_MIN[a].ini < MODULOS_MIN[b].fin && MODULOS_MIN[b].ini < MODULOS_MIN[a].fin);
+    }
+    return Object.freeze(out);
+  })();
 
   const SALAS_NO_FISICAS = new Set([
     "", "TBA", "S/I", "SIN SALA", "ONLINE", "VIRTUAL", "REMOTO", "POR DEFINIR"
@@ -109,8 +143,21 @@
     );
   }
 
+  /**
+   * ¿Dos conjuntos de slots "Dia|Modulo" tienen un tope? Mismo módulo, o módulos
+   * distintos cuyas horas se cruzan el mismo día.
+   * @param {Set<string>} a
+   * @param {Set<string>} b
+   * @returns {boolean}
+   */
   function seSolapan(a, b) {
-    for (const x of a) if (b.has(x)) return true;
+    if (a.size > b.size) [a, b] = [b, a];
+    for (const x of a) {
+      if (b.has(x)) return true;
+      const i = x.indexOf("|");
+      const dia = x.slice(0, i);
+      for (const m of CHOQUES[x.slice(i + 1)] || []) if (b.has(dia + "|" + m)) return true;
+    }
     return false;
   }
 
@@ -159,9 +206,19 @@
     const toList = (mapa, tipo) => {
       const out = [];
       for (const [k, nrcs] of mapa.entries()) {
+        const [recurso, dia, mod] = k.split("|");
         if (nrcs.size > 1) {
-          const [recurso, dia, mod] = k.split("|");
           out.push({ tipo, recurso, dia, modulo: Number(mod), nrcs: [...nrcs].sort() });
+        }
+        // Mismo recurso en módulos distintos cuyas horas se cruzan (p.ej. M13 y M16).
+        for (const otro of CHOQUES[mod] || []) {
+          if (Number(otro) < Number(mod)) continue;
+          const vecinos = mapa.get(`${recurso}|${dia}|${otro}`);
+          if (!vecinos) continue;
+          const union = new Set([...nrcs, ...vecinos]);
+          if (union.size > 1) {
+            out.push({ tipo, recurso, dia, modulo: Number(mod), moduloCruce: Number(otro), nrcs: [...union].sort() });
+          }
         }
       }
       return out.sort((a, b) => a.recurso.localeCompare(b.recurso) || a.dia.localeCompare(b.dia) || a.modulo - b.modulo);
@@ -292,6 +349,10 @@
   }
 
   global.SuiteUCTP = {
+    MODULOS_HORARIOS,
+    MODULOS_MIN,
+    CHOQUES,
+    seSolapan,
     evaluarSlots,
     cotaInferiorAdmisible,
     auditarConflictosOferta,

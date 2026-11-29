@@ -37,23 +37,26 @@
 
   <div class="card">
     <div class="drops">
-      <div class="drop" id="dropData">
-        <div class="dt">1 · Archivo de datos</div>
-        <div class="ds">Detalle de docentes por NRC (.xlsx) — arrastra o haz clic</div>
-        <div class="chip" id="chipData">cargado</div>
-        <input type="file" id="fileData" accept=".xlsx,.xls" hidden>
-      </div>
-      <div class="drop" id="dropMalla">
-        <div class="dt">2 · Malla curricular</div>
-        <div class="ds">Para filtrar por semestre (.xlsx) — opcional</div>
-        <div class="chip" id="chipMalla">cargada</div>
-        <input type="file" id="fileMalla" accept=".xlsx,.xls" hidden>
-      </div>
+      <label class="drop" id="dropData" for="fileData">
+        <span class="dt">1 · Programación académica</span>
+        <span class="ds">Export de Banner con NRC, horario, sala y docente (.xlsx) — arrastra o haz clic</span>
+        <span class="chip" id="chipData">cargado</span>
+        <input type="file" id="fileData" class="file-oculto" accept=".xlsx,.xls">
+      </label>
+      <label class="drop" id="dropMalla" for="fileMalla">
+        <span class="dt">2 · Malla curricular <span class="opc">(opcional)</span></span>
+        <span class="ds">Para filtrar por semestre y armar horarios de alumno (.xlsx)</span>
+        <span class="chip" id="chipMalla">cargada</span>
+        <input type="file" id="fileMalla" class="file-oculto" accept=".xlsx,.xls">
+      </label>
     </div>
-    <div style="margin-top:-6px;margin-bottom:14px">
-      <button type="button" id="btnMallaExistente" class="btn-ghost" style="font-size:12.5px;padding:7px 13px;border:1px solid #ccc;border-radius:8px;background:#fff;cursor:pointer;color:#333">
-        📋 Elegir malla existente en vez de subir un archivo
-      </button>
+    <div class="acciones-carga">
+      <button type="button" id="btnMallaExistente" class="btn btn-ghost btn-sm">Elegir una malla de la suite</button>
+      <button type="button" id="btnEjemplo" class="btn btn-ghost btn-sm">Probar con datos de ejemplo</button>
+      <span class="formatos">Formato de referencia:
+        <a href="ejemplos/horarios_prueba.xlsx" download>programación</a> ·
+        <a href="ejemplos/malla_horarios_prueba.xlsx" download>malla</a>
+      </span>
     </div>
 
     <div class="controls">
@@ -92,7 +95,7 @@
       </div>
       <button type="button" class="btn btn-primary" id="btnGen" disabled>Generar horarios</button>
     </div>
-    <div class="hint" id="hint">Esperando el archivo de datos…</div>
+    <div class="hint" id="hint" role="status" aria-live="polite">Carga la programación académica para empezar.</div>
   </div>
 
   <div id="results">
@@ -106,7 +109,7 @@
       <div class="spacer"></div>
       <button type="button" class="btn btn-ghost" id="btnExport">Descargar Excel</button>
     </div>
-    <div class="tabs" id="tabs"></div>
+    <div class="tabs" id="tabs" role="group" aria-label="Horarios generados"></div>
     <div class="uctp-bar" id="uctpBar"></div>
     <div class="legend" id="legend"></div>
     <div class="grid-scroll"><div id="gridHost"></div></div>
