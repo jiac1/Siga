@@ -64,9 +64,9 @@ CON_BARRA = [SUITE["malla-portada"], SUITE["horarios"], SUITE["mapa-calor"], SUI
 
 @pytest.mark.parametrize("ruta", CON_BARRA)
 def test_barra_de_la_suite_visible_en_movil(telefono, suite_url, ruta):
-    """La barra común sigue arriba y su enlace a «Aplicaciones» es alcanzable con el dedo (≥ 24 px)."""
+    """La barra común sigue arriba y su selector «Aplicaciones» es alcanzable con el dedo (≥ 24 px)."""
     abrir(telefono, suite_url + ruta)
     barra = telefono.locator("#suite-bar")
     assert barra.is_visible()
-    caja = barra.get_by_role("link", name="Aplicaciones", exact=True).bounding_box()
+    caja = barra.get_by_role("button", name="Aplicaciones", exact=True).bounding_box()
     assert caja and caja["height"] >= 24 and caja["x"] + caja["width"] <= TELEFONO["width"]

@@ -82,10 +82,11 @@
       </div>
       <nav class="suite-bar-right" aria-label="Suite">
         ${quien}
-        <a class="suite-bar-link" href="${root}index.html">Aplicaciones</a>
+        <a class="suite-bar-link" href="${root}index.html" data-siga-apps>Aplicaciones</a>
         ${salir}
       </nav>`;
     ajustarAncho(bar);
+    activarSelector(bar);
     const logout = bar.querySelector("#suite-bar-logout");
     if (logout) {
       logout.addEventListener("click", (e) => {
@@ -93,6 +94,17 @@
         if (window.SuiteAuth) window.SuiteAuth.logout();
       });
     }
+  }
+
+  /* Selector de aplicaciones (shared/selector-apps.js): se carga una vez y se vuelve a
+     aplicar cada vez que la barra se repinta (p.ej. al confirmar la sesión). */
+  function activarSelector(bar) {
+    if (window.SigaApps) { window.SigaApps.mejorar(bar); return; }
+    if (document.getElementById("siga-apps-js")) return;  // ya viene en camino: se aplica al cargar
+    const s = document.createElement("script");
+    s.id = "siga-apps-js";
+    s.src = root + "shared/selector-apps.js";
+    document.head.appendChild(s);
   }
 
   /* Enlace "Saltar al contenido" (primer elemento enfocable de la página):

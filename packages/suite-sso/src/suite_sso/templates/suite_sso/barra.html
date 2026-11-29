@@ -47,8 +47,10 @@ elementos fijos.
     {% if suite.usuario %}<span class="sb-user" title="{{ suite.usuario.organizacion_nombre|default:suite.usuario.organizacion }}">
       <span class="sb-avatar" aria-hidden="true">{{ suite.usuario.nombre|slice:":1"|upper }}</span>
       <span class="sb-nombre">{{ suite.usuario.nombre }}</span></span>{% endif %}
-    <a class="sb-link" href="{{ suite.portal_url }}">Aplicaciones</a>
+    <a class="sb-link" href="{{ suite.portal_url }}" data-siga-apps>Aplicaciones</a>
     <a class="sb-link" href="{{ suite.logout_url }}">Salir</a>
   </div>
 </nav>
+{# Selector de aplicaciones compartido con las apps estáticas (lo sirve el portal) #}
+<script src="{{ suite.portal_url }}shared/selector-apps.js" defer></script>
 {% endif %}

@@ -48,13 +48,13 @@
   background:var(--siga-brand-soft); color:var(--siga-brand);
   font-size:12px; font-weight:700;
 }
-#suite-bar a.suite-bar-link{
+#suite-bar a.suite-bar-link,#suite-bar button.suite-bar-link{font-family:inherit;cursor:pointer;
   font-size:13px; font-weight:600; color:var(--siga-ink); text-decoration:none;
   padding:7px 14px; border-radius:99px; border:1px solid var(--siga-line);
   background:var(--siga-surface);
   transition:border-color .15s,color .15s,background .15s;
 }
-#suite-bar a.suite-bar-link:hover{border-color:var(--siga-brand); color:var(--siga-brand)}
+#suite-bar a.suite-bar-link:hover,#suite-bar button.suite-bar-link:hover{border-color:var(--siga-brand); color:var(--siga-brand)}
 #suite-bar a.suite-bar-link.primario{background:var(--siga-brand); border-color:var(--siga-brand); color:#fff}
 #suite-bar a.suite-bar-link.primario:hover{background:var(--siga-brand-hover)}
 
