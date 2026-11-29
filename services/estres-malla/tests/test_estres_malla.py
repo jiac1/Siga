@@ -133,6 +133,132 @@ def test_calcular_metricas_grafo_curricular_analytics():
     assert res["por_codigo"]["HUM101"] == {"factor_bloqueo": 0, "factor_retraso": 1, "complejidad": 1}
 
 
+# ── Lectura flexible, datos reales, reporte seguro y plantillas ─────────────────────────────
+
+def _xlsx(tmp_path, nombre, filas, hoja="Hoja1"):
+    from openpyxl import Workbook
+    wb = Workbook()
+    ws = wb.active
+    ws.title = hoja
+    for f in filas:
+        ws.append(f)
+    ruta = tmp_path / nombre
+    wb.save(ruta)
+    return ruta
+
+
+def _malla_y_actas(tmp_path, nombre_raro="Cálculo II"):
+    malla = _xlsx(tmp_path, "malla.xlsx", [
+        ["Universidad de prueba"], [],  # el encabezado no está en la primera fila
+        ["Prerrequisitos", "ÁREA", "codigo", "Nombre Asignatura", "Créditos SCT", "SEMESTRE"],  # orden cambiado
+        ["—", "Básicas", "MAT101", "Cálculo I", 6, 1],
+        ["—", "Computación", "INF101", "Programación", 6, 1],
+        ["MAT101", "Básicas", "MAT201", nombre_raro, 6, 2],
+        ["INF101, MAT101", "Computación", "INF201", "Estructuras de Datos", 6, 2],
+        ["INF201", "Computación", "INF301", "Algoritmos", 6, 3],
+    ])
+    actas = _xlsx(tmp_path, "actas.xlsx", [
+        ["Reporte de actas"],
+        ["Código", "Asignatura", "%reprobación 202320", "%reprobación 202520", "%reprobación 202510"],
+        ["MAT101", "Cálculo I", 90, 40, 30],   # se promedian las dos más recientes: 202520 y 202510
+        ["MAT201", "Cálculo II", None, "20%", None],
+        ["INF201", "Estructuras", None, None, 50],
+        ["ZZZ999", "No está en la malla", 10, 10, 10],
+    ])
+    return malla, actas
+
+
+def test_lectura_flexible_de_malla_y_actas(tmp_path):
+    from malla.engine import leer_actas, leer_malla
+    malla, actas = _malla_y_actas(tmp_path)
+    m = leer_malla(malla)
+    assert list(m["codigo"]) == ["MAT101", "INF101", "MAT201", "INF201", "INF301"]
+    assert list(m["semestre"]) == [1, 1, 2, 2, 3] and m.loc[3, "area"] == "Computación"
+    assert m.loc[3, "prerrequisitos"] == "INF101, MAT101" and m.loc[0, "creditos"] == 6
+    a = leer_actas(actas).set_index("codigo")
+    assert a.loc["MAT101", "pct_aprob"] == 65.0          # 100 − (40+30)/2: ignora el período viejo (90)
+    assert a.loc["MAT201", "pct_aprob"] == 80.0          # «20%» como texto
+    assert a.loc["INF201", "pct_aprob"] == 50.0
+
+
+def test_sin_datos_no_se_inventan_porcentajes(tmp_path):
+    from malla.engine import procesar
+    malla, actas = _malla_y_actas(tmp_path)
+    res = procesar(malla, actas)
+    df = res["df"].set_index("codigo")
+    # INF101 e INF301 no están en las actas: quedan sin dato, sin porcentaje ni e(v)
+    assert df.loc["INF101", "es_estimado"] and df["pct_aprob"].isna().sum() == 2
+    assert res["n_con_datos"] == 3 and res["pct_promedio"] == round((65 + 80 + 50) / 3, 1)
+    assert {r["codigo"] for r in res["ranking"]} == {"MAT101", "MAT201", "INF201"}
+    assert any("ZZZ999" in a for a in res["avisos"]) and any("no aparecen en las actas" in a for a in res["avisos"])
+
+
+def test_ranking_de_estres_ordenado_por_e_v(tmp_path):
+    from malla.engine import procesar
+    malla, actas = _malla_y_actas(tmp_path)
+    ranking = procesar(malla, actas)["ranking"]
+    # MAT101: b=3 (MAT201, INF201, INF301), d=3 → c=6; e = 6 × 0,35 = 2,1 → primero
+    assert ranking[0]["codigo"] == "MAT101" and ranking[0]["estres"] == 2.1
+    assert [r["estres"] for r in ranking] == sorted((r["estres"] for r in ranking), reverse=True)
+
+
+def test_reporte_escapa_nombres_maliciosos(tmp_path):
+    from types import SimpleNamespace
+
+    from malla.engine import generar_html, procesar
+    malla, actas = _malla_y_actas(tmp_path, nombre_raro='</script><img src=x onerror="alert(1)">')
+    carrera = SimpleNamespace(nombre="Carrera <b>X</b>", codigo="C1", campus="", umbral_verde=85,
+                              umbral_amarillo=70, umbral_naranjo=55)
+    html = generar_html(procesar(malla, actas), carrera, "202510")
+    assert "<img src=x" not in html and "</script><img" not in html
+    assert "Carrera &lt;b&gt;X&lt;/b&gt;" in html and "<b>X</b>" not in html
+    assert html.count("</script>") == 1   # solo el cierre del script propio
+
+
+def test_errores_de_formato_con_mensaje_claro(client, docente, carrera, tmp_path):
+    client.force_login(docente)
+    malla, _ = _malla_y_actas(tmp_path)
+    sin_reprob = _xlsx(tmp_path, "otra.xlsx", [["Código", "Asignatura"], ["MAT101", "Cálculo I"]])
+    with malla.open("rb") as m, sin_reprob.open("rb") as a:
+        r = client.post(f"/carrera/{carrera.pk}/subir/", {"archivo_malla": m, "archivo_actas": a, "periodo": "202510"})
+    html = r.content.decode()
+    assert r.status_code == 200 and "% reprobación" in html and "Traceback" not in html
+    assert AnalisisMalla.objects.get().estado == AnalisisMalla.Estado.ERROR
+
+
+def test_rechaza_archivos_que_no_son_xlsx_y_periodo_invalido(client, docente, carrera, tmp_path):
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    client.force_login(docente)
+    r = client.post(f"/carrera/{carrera.pk}/subir/", {
+        "archivo_malla": SimpleUploadedFile("malla.csv", b"a,b"),
+        "archivo_actas": SimpleUploadedFile("actas.xlsx", b"x"), "periodo": "2025/10 <x>"})
+    html = r.content.decode()
+    assert "debe ser un Excel .xlsx" in html and "El período debe tener" in html
+    assert not AnalisisMalla.objects.exists()
+
+
+def test_plantillas_descargables_se_leen_con_el_motor(client, docente, tmp_path):
+    from malla.engine import procesar
+    client.force_login(docente)
+    rutas = {}
+    for nombre in ("malla", "actas"):
+        r = client.get(f"/plantillas/{nombre}.xlsx")
+        assert r.status_code == 200 and r["Content-Type"].startswith("application/vnd.openxml")
+        rutas[nombre] = tmp_path / f"{nombre}.xlsx"
+        rutas[nombre].write_bytes(r.content)
+    res = procesar(rutas["malla"], rutas["actas"])
+    assert res["n_asignaturas"] == 5 and res["n_con_datos"] == 5
+    assert client.get("/plantillas/otra.xlsx").status_code == 404
+
+
+def test_visor_aisla_el_reporte_en_un_iframe_sandbox(client, docente, carrera):
+    client.force_login(docente)
+    with (EJEMPLOS / "malla.xlsx").open("rb") as m, (EJEMPLOS / "actas.xlsx").open("rb") as a:
+        client.post(f"/carrera/{carrera.pk}/subir/", {"archivo_malla": m, "archivo_actas": a, "periodo": "202510"})
+    html = client.get(f"/analisis/{AnalisisMalla.objects.get().pk}/").content.decode()
+    assert 'sandbox="allow-scripts"' in html and "allow-same-origin" not in html
+
+
 def test_calcular_metricas_grafo_detecta_ciclo():
     import pandas as pd
     from malla.engine import calcular_metricas_grafo

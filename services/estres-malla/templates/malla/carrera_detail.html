@@ -31,9 +31,9 @@
     <div>
       <div style="font-size:11px;color:var(--t2);margin-bottom:2px">Umbrales</div>
       <div style="font-size:12px">
-        <span style="color:#2a9d5c">≥{{ carrera.umbral_verde }}%</span> ·
-        <span style="color:#f4a922">≥{{ carrera.umbral_amarillo }}%</span> ·
-        <span style="color:#c0392b">&lt;{{ carrera.umbral_naranjo }}%</span>
+        <span style="color:#1F6B40">≥{{ carrera.umbral_verde }}%</span> ·
+        <span style="color:#7A4F00">≥{{ carrera.umbral_amarillo }}%</span> ·
+        <span style="color:#8E2318">&lt;{{ carrera.umbral_naranjo }}%</span>
       </div>
     </div>
   </div>
@@ -73,15 +73,15 @@
         </td>
         <td>{{ a.n_asignaturas }}</td>
         <td>
-          <strong style="color:{% if a.pct_promedio >= 85 %}#2a9d5c{% elif a.pct_promedio >= 70 %}#f4a922{% else %}#c0392b{% endif %}">
+          <strong style="color:{% if a.pct_promedio >= carrera.umbral_verde %}#1F6B40{% elif a.pct_promedio >= carrera.umbral_amarillo %}#7A4F00{% else %}#8E2318{% endif %}">
             {{ a.pct_promedio }}%
           </strong>
         </td>
         <td>
           {% if a.n_criticas > 0 %}
-            <span style="color:#c0392b;font-weight:500">{{ a.n_criticas }}</span>
+            <span style="color:var(--danger-tx);font-weight:600">{{ a.n_criticas }}</span>
           {% else %}
-            <span style="color:#2a9d5c">0</span>
+            <span style="color:var(--success-tx)">0</span>
           {% endif %}
         </td>
         <td style="color:var(--t2)">{{ a.creado_por.get_full_name|default:a.creado_por.username|default:"—" }}</td>

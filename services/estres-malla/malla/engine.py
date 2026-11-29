@@ -1,14 +1,24 @@
-"""malla/engine.py — Motor de procesamiento de malla curricular"""
-import re
+"""malla/engine.py — Motor de Estrés de malla (MallaIQ).
+
+Cruza la estructura de la malla (grafo de prerrequisitos, Heileman et al., 2018) con la
+aprobación histórica de las actas y entrega, por asignatura:
+
+    b(v) factor de bloqueo, d(v) factor de retraso, c(v) = b(v) + d(v) complejidad,
+    e(v) = c(v) · (1 − aprob(v)/100) índice de estrés combinado.
+
+Solo se usan datos reales: una asignatura que no aparece en las actas queda «sin dato»
+(no se le inventa un porcentaje) y no entra en promedios, conteos ni en e(v).
+"""
+import html
 import json
-import warnings
-import pandas as pd
+import math
+import re
+import unicodedata
 from datetime import datetime
-from pathlib import Path
 
-warnings.filterwarnings("ignore")
+import pandas as pd
 
-# ── Mapa de áreas por prefijo de código ───────────────────────────
+# ── Mapa de áreas por prefijo de código (si la malla no trae columna de área) ──
 AREAS_MAP = {
     "FMMP": "Cs. Básicas",   "CFIS": "Cs. Básicas",
     "FMSP": "Cs. Básicas",   "QUIM": "Cs. Básicas",
@@ -17,18 +27,12 @@ AREAS_MAP = {
     "ACAD": "Form. General", "CEG":  "Form. General",
 }
 
-# Estimaciones para asignaturas sin dato histórico
-ESTIMACIONES_DEFAULT = {
-    "FMMP112": 62, "CFIS328": 72, "FMMP312": 58, "CFIS344": 68,
-    "ING119":  88, "ING239":  91, "ING249":  92,
-    "ACAD102": 94, "CEGHC11": 95, "QUIM090": 86, "CEGRS14": 96,
-    "CINF100": 91, "TDFI103": 80,
-    "CINF103": 65, "PTEC103": 83, "PTEC104": 79,
-    "TDFI105": 72, "TDFI106": 84, "PTEC106": 83,
-    "PTEC107": 81, "CINF107": 76, "CINF200": 82,
-    "CINF111": 88, "CINF112": 88,
-    "CINF113": 88, "CINF300": 92, "CINF400": 81,
-}
+FILAS_BUSQUEDA_ENCABEZADO = 60
+TOP_RANKING = 10
+
+
+class FormatoInvalido(ValueError):
+    """Error de formato del archivo, con un mensaje que se puede mostrar tal cual al usuario."""
 
 
 def area_de(codigo: str) -> str:
@@ -38,58 +42,141 @@ def area_de(codigo: str) -> str:
     return "General"
 
 
+def _norm(texto) -> str:
+    """Minúsculas, sin tildes ni espacios sobrantes: «Créd. UNAB» → «cred. unab»."""
+    t = unicodedata.normalize("NFD", str(texto)).encode("ascii", "ignore").decode()
+    return re.sub(r"\s+", " ", t).strip().lower()
+
+
+def _vacio(v) -> bool:
+    return v is None or (isinstance(v, float) and math.isnan(v)) or str(v).strip() in ("", "nan", "None")
+
+
+_RE_CODIGO_ASIG = re.compile(r"^[A-Za-z]{2,}[A-Za-z0-9-]*\d[A-Za-z0-9-]*$")
+
+
+def _es_codigo(valor) -> bool:
+    return not _vacio(valor) and bool(_RE_CODIGO_ASIG.match(str(valor).strip()))
+
+
+def _leer_hojas(path) -> dict:
+    try:
+        return pd.read_excel(path, sheet_name=None, header=None)
+    except Exception as exc:  # archivo dañado, protegido o que no es Excel
+        raise FormatoInvalido("No se pudo abrir el archivo: verifica que sea un Excel (.xlsx) válido.") from exc
+
+
+def _buscar_encabezado(df: pd.DataFrame, requeridas: dict, opcionales: dict):
+    """Busca en las primeras filas una fila de encabezados.
+
+    `requeridas`/`opcionales` mapean nombre lógico → función(texto_normalizado) → bool.
+    Devuelve (fila, {nombre_lógico: índice_columna}) o None.
+    """
+    for i in range(min(FILAS_BUSQUEDA_ENCABEZADO, len(df))):
+        celdas = [_norm(v) if not _vacio(v) else "" for v in df.iloc[i].tolist()]
+        cols = {}
+        for nombre, coincide in {**requeridas, **opcionales}.items():
+            j = next((j for j, c in enumerate(celdas) if c and j not in cols.values() and coincide(c)), None)
+            if j is not None:
+                cols[nombre] = j
+        if all(n in cols for n in requeridas):
+            return i, cols
+    return None
+
+
 # ─────────────────────────────────────────────────────────────────
 # Lectura de malla
 # ─────────────────────────────────────────────────────────────────
+_COLS_MALLA_REQ = {
+    "codigo": lambda c: c in ("codigo", "cod", "sigla") or c.startswith("codigo"),
+    "nombre": lambda c: c.startswith("asignatura") or c in ("nombre", "nombre asignatura", "ramo", "curso"),
+}
+_COLS_MALLA_OPC = {
+    "semestre": lambda c: c.startswith(("semestre", "nivel", "periodo", "trimestre")) or c == "sem",
+    "creditos": lambda c: c.startswith("cred") or "creditos" in c or c == "sct",
+    "prerrequisitos": lambda c: "requisito" in c or c.startswith("prereq"),
+    "area": lambda c: c in ("area", "area de formacion", "linea"),
+}
+
+
 def leer_malla(path) -> pd.DataFrame:
+    """Lee la malla curricular desde Excel.
+
+    Busca la fila de encabezados (Código, Asignatura y, si están, Semestre, Créditos,
+    Prerrequisitos, Área) en las primeras 60 filas de cada hoja, sin importar el orden de
+    las columnas, mayúsculas ni tildes. El semestre puede venir en su propia columna o como
+    filas de grupo («1er Semestre») intercaladas, como en el formato original de la UNAB.
     """
-    Lee el Excel de malla curricular.
-    Estructura esperada:
-      Fila 0  → encabezados (Semestre | Código | Asignatura | ... | CRÉD UNAB | PREREQ)
-      Fila 1+ → datos con filas de grupo de semestre intercaladas
-    Usa sheet_name=0 para evitar errores por nombre de hoja.
-    """
-    df = pd.read_excel(path, sheet_name=0, header=None)
+    for nombre_hoja, df in _leer_hojas(path).items():
+        hallado = _buscar_encabezado(df, _COLS_MALLA_REQ, _COLS_MALLA_OPC)
+        if hallado:
+            break
+    else:
+        raise FormatoInvalido(
+            "No se encontró la fila de encabezados de la malla. Debe tener al menos las columnas "
+            "«Código» y «Asignatura» (y, si es posible, «Semestre», «Créditos» y «Prerrequisitos"
+            "»). Descarga la plantilla para ver el formato.")
 
-    registros   = []
-    sem_actual  = None
-    fila_en_sem = 0
+    fila_enc, cols = hallado
+    avisos = []
+    registros, vistos = [], set()
+    sem_actual, fila_en_sem = None, 0
 
-    for idx, row in df.iterrows():
-        if idx == 0:
-            continue  # encabezados
+    for i in range(fila_enc + 1, len(df)):
+        fila = df.iloc[i].tolist()
 
-        codigo = str(row.iloc[1]).strip() if pd.notna(row.iloc[1]) else ""
+        def val(nombre, fila=fila):
+            j = cols.get(nombre)
+            return None if j is None or j >= len(fila) or _vacio(fila[j]) else fila[j]
 
-        # Fila de grupo de semestre
-        if not codigo or codigo == "nan" or len(codigo) < 4 or not codigo[0].isalpha():
-            s = re.search(r"(\d+)", str(row.iloc[0]))
-            if s:
-                sem_actual  = int(s.group(1))
-                fila_en_sem = 0
+        sem_celda = val("semestre")
+        if sem_celda is not None:
+            m = re.search(r"\d+", str(sem_celda))
+            if m and int(m.group()) != sem_actual:
+                sem_actual, fila_en_sem = int(m.group()), 0
+
+        codigo = val("codigo")
+        if not _es_codigo(codigo):
+            # Fila de grupo («1er Semestre») sin columna de semestre: el número va en la primera celda
+            if sem_celda is None and "semestre" not in cols:
+                texto = " ".join(str(v) for v in fila if not _vacio(v))
+                m = re.search(r"(\d+)\s*(?:er|do|ro|to|vo|no|mo|°|º)?\s*(?:semestre|nivel|trimestre)", _norm(texto))
+                if m:
+                    sem_actual, fila_en_sem = int(m.group(1)), 0
             continue
 
-        cred   = pd.to_numeric(row.iloc[9],  errors="coerce") if len(row) > 9  else 0
-        prereq = str(row.iloc[10]).strip()   if len(row) > 10 and pd.notna(row.iloc[10]) else "—"
-        if prereq == "nan":
-            prereq = "—"
+        codigo = str(codigo).strip().upper()
+        if sem_actual is None:
+            raise FormatoInvalido(
+                f"La asignatura {codigo} no tiene semestre. Agrega una columna «Semestre» o filas de "
+                "grupo como «1er Semestre» antes de sus asignaturas.")
+        if codigo in vistos:
+            avisos.append(f"La asignatura {codigo} aparece repetida en la malla; se usó la primera.")
+            continue
+        vistos.add(codigo)
 
+        cred = pd.to_numeric(str(val("creditos") or "").replace(",", "."), errors="coerce")
+        prereq = str(val("prerrequisitos") or "—").strip()
+        area = val("area")
         registros.append({
             "semestre":       sem_actual,
             "fila":           fila_en_sem,
             "codigo":         codigo,
-            "nombre":         str(row.iloc[2]).strip(),
+            "nombre":         str(val("nombre") or codigo).strip(),
             "creditos":       int(cred) if pd.notna(cred) else 0,
-            "area":           area_de(codigo),
-            "prerrequisitos": prereq,
+            "area":           str(area).strip() if area is not None else area_de(codigo),
+            "prerrequisitos": prereq or "—",
         })
         fila_en_sem += 1
 
     if not registros:
-        raise ValueError("No se encontraron asignaturas en el archivo de malla. "
-                         "Verifica que el formato sea correcto.")
+        raise FormatoInvalido("La malla no tiene asignaturas: bajo los encabezados no hay códigos válidos "
+                              "(por ejemplo CINF101).")
 
-    return pd.DataFrame(registros)
+    out = pd.DataFrame(registros)
+    out.attrs["avisos"] = [f"Malla: hoja «{nombre_hoja}», encabezados en la fila {fila_enc + 1}, "
+                           f"{len(out)} asignaturas."] + avisos
+    return out
 
 
 def malla_desde_catalogo(cursos: list) -> pd.DataFrame:
@@ -120,69 +207,95 @@ def malla_desde_catalogo(cursos: list) -> pd.DataFrame:
 # ─────────────────────────────────────────────────────────────────
 # Lectura de actas
 # ─────────────────────────────────────────────────────────────────
+_RE_PERIODO = re.compile(r"(\d{6}|\d{4}-\d|\d{4})")
+
+
+def _a_porcentaje(serie: pd.Series) -> pd.Series:
+    """«38», «38%», «38,5» o 0.385 → 38.5 (si toda la columna viene en 0–1 se lleva a %)."""
+    num = pd.to_numeric(serie.astype(str).str.replace("%", "", regex=False).str.replace(",", ".", regex=False)
+                        .str.strip(), errors="coerce")
+    validos = num.dropna()
+    if len(validos) and validos.max() <= 1 and validos.gt(0).any():
+        num = num * 100
+    return num
+
+
 def leer_actas(path) -> pd.DataFrame:
+    """Lee las actas: código de asignatura y % de reprobación (o de aprobación) por período.
+
+    Busca la fila de encabezados en las primeras 60 filas. Si hay varias columnas de
+    reprobación con período (p. ej. «%reprobación 202510» y «%reprobación 202410») usa las
+    dos más recientes y las promedia; si no traen período, las dos primeras.
     """
-    Lee el Excel de actas/proyección.
-    Estructura esperada:
-      Fila 0 → título
-      Fila 1 → subtítulo
-      Fila 2 → encabezados reales  (header=2)
-    Columnas clave: Código | %reprobación XXXXXX
-    """
-    df = pd.read_excel(path, sheet_name=0, header=2)
-    df.columns = df.columns.str.strip().str.replace("\n", " ")
+    requeridas = {"codigo": _COLS_MALLA_REQ["codigo"]}
+    for nombre_hoja, df in _leer_hojas(path).items():
+        hallado = _buscar_encabezado(df, requeridas, {})
+        if not hallado:
+            continue
+        fila_enc, cols = hallado
+        enc = [_norm(v) if not _vacio(v) else "" for v in df.iloc[fila_enc].tolist()]
+        col_rep = [j for j, c in enumerate(enc) if "reprob" in c]
+        col_apr = [j for j, c in enumerate(enc) if "aprob" in c and "reprob" not in c]
+        if col_rep or col_apr:
+            break
+    else:
+        raise FormatoInvalido(
+            "No se encontraron las columnas de las actas. Debe haber una columna «Código» y al menos una "
+            "de «% reprobación» (idealmente con el período, ej. «%reprobación 202510»). "
+            "Descarga la plantilla para ver el formato.")
 
-    # Detectar columnas de reprobación por contenido
-    cols_rep = [c for c in df.columns if "reprob" in str(c).lower()]
-    col510   = next((c for c in cols_rep if "202510" in str(c)), None)
-    col410   = next((c for c in cols_rep if "202410" in str(c)), None)
+    crudo = [str(v) if not _vacio(v) else "" for v in df.iloc[fila_enc].tolist()]
 
-    # Si no hay columnas con periodo específico, usar las primeras dos de reprobación
-    if not col510 and len(cols_rep) >= 1:
-        col510 = cols_rep[0]
-    if not col410 and len(cols_rep) >= 2:
-        col410 = cols_rep[1]
+    def periodo(j):
+        m = _RE_PERIODO.search(crudo[j])
+        return m.group(1) if m else None
 
-    # Columna de código
-    col_cod = next((c for c in df.columns if "digo" in str(c)), df.columns[1])
+    es_reprob = bool(col_rep)
+    usadas = col_rep or col_apr
+    if all(periodo(j) for j in usadas):
+        usadas = sorted(usadas, key=lambda j: periodo(j), reverse=True)
+    usadas = usadas[:2]
 
-    # Filtrar filas válidas
-    df = df[pd.notna(df[col_cod])].copy()
-    df[col_cod] = df[col_cod].astype(str).str.strip()
-    df = df[df[col_cod].str.len() >= 4].copy()
-    df = df[~df[col_cod].str.contains("Semestre|°|Código", na=False)].copy()
-    df = df[df[col_cod].str[0].str.isalpha()].copy()
+    datos = df.iloc[fila_enc + 1:]
+    codigos = datos.iloc[:, cols["codigo"]]
+    valores = {j: _a_porcentaje(datos.iloc[:, j]) for j in usadas}
 
-    registros = []
-    for _, row in df.iterrows():
-        cod  = row[col_cod]
-        r510 = pd.to_numeric(row.get(col510), errors="coerce") if col510 else None
-        r410 = pd.to_numeric(row.get(col410), errors="coerce") if col410 else None
-
-        if pd.notna(r510) and pd.notna(r410):
-            pct    = round(100 - (r510 + r410) / 2, 1)
-            fuente = f"Prom {col510}/{col410}"
-            est    = False
-        elif pd.notna(r510):
-            pct    = round(100 - r510, 1)
-            fuente = f"{col510} · {r510:.1f}% reprob."
-            est    = False
-        elif pd.notna(r410):
-            pct    = round(100 - r410, 1)
-            fuente = f"{col410} · {r410:.1f}% reprob."
-            est    = False
+    avisos = [f"Actas: hoja «{nombre_hoja}», encabezados en la fila {fila_enc + 1}; se usaron "
+              + " y ".join(f"«{crudo[j].strip()}»" for j in usadas) + "."]
+    registros, fuera_rango = [], []
+    for pos, cod in enumerate(codigos.tolist()):
+        if not _es_codigo(cod):
+            continue
+        cod = str(cod).strip().upper()
+        presentes = []
+        for j in usadas:
+            v = valores[j].iloc[pos]
+            if pd.isna(v):
+                continue
+            if not 0 <= v <= 100:
+                fuera_rango.append(cod)
+                continue
+            presentes.append((j, float(v)))
+        if not presentes:
+            continue
+        prom = sum(v for _, v in presentes) / len(presentes)
+        pct = round(100 - prom, 1) if es_reprob else round(prom, 1)
+        if len(presentes) == 2:
+            fuente = f"Prom {crudo[presentes[0][0]].strip()}/{crudo[presentes[1][0]].strip()}"
         else:
-            pct    = None
-            fuente = "Sin datos históricos"
-            est    = True
+            etiqueta = "reprob." if es_reprob else "aprob."
+            fuente = f"{crudo[presentes[0][0]].strip()} · {presentes[0][1]:.1f}% {etiqueta}"
+        registros.append({"codigo": cod, "pct_aprob": pct, "fuente": fuente, "es_estimado": False})
 
-        registros.append({"codigo": cod, "pct_aprob": pct,
-                          "fuente": fuente, "es_estimado": est})
-
+    if fuera_rango:
+        avisos.append(f"Se ignoraron porcentajes fuera de 0–100 en: {', '.join(sorted(set(fuera_rango)))}.")
     if not registros:
-        raise ValueError("No se encontraron registros de actas válidos.")
+        raise FormatoInvalido("Las actas no tienen filas válidas: bajo los encabezados no hay códigos de "
+                              "asignatura con un porcentaje.")
 
-    return pd.DataFrame(registros)
+    out = pd.DataFrame(registros).drop_duplicates("codigo", keep="first")
+    out.attrs["avisos"] = avisos
+    return out
 
 
 # ─────────────────────────────────────────────────────────────────
@@ -288,64 +401,82 @@ def calcular_metricas_grafo(df_malla: pd.DataFrame) -> dict:
 # ─────────────────────────────────────────────────────────────────
 # Procesamiento completo
 # ─────────────────────────────────────────────────────────────────
-def procesar(path_malla, path_actas,
-             estimaciones: dict = None, df_malla=None) -> dict:
-    """
-    Orquesta la lectura, unión y cálculo.
-    Retorna un dict con: df, estadisticas, js_data, n_criticas, pct_promedio,
-    complejidad_total y tiene_ciclos.
+def _num(v):
+    """NaN → None para JSON."""
+    return None if v is None or (isinstance(v, float) and math.isnan(v)) else v
 
-    `df_malla`: si se pasa (ya armado con malla_desde_catalogo), se usa tal
-    cual y se ignora `path_malla` — así se puede generar el análisis con una
-    malla del catálogo de la Suite en vez de un Excel subido.
-    """
-    if estimaciones is None:
-        estimaciones = ESTIMACIONES_DEFAULT
 
+def procesar(path_malla, path_actas, df_malla=None, umbral_critico: float = 55) -> dict:
+    """Orquesta la lectura, el cruce y el cálculo de métricas.
+
+    `df_malla`: si se pasa (ya armado con malla_desde_catalogo), se usa tal cual y se ignora
+    `path_malla`, para generar el análisis con una malla del catálogo de la Suite.
+
+    Las asignaturas sin datos en las actas quedan con ``es_estimado=True`` (columna que
+    conserva su nombre por compatibilidad: significa «sin dato real»), ``pct_aprob`` e
+    ``indice_estres`` en NaN, y no entran en promedios, conteos ni en el ranking de e(v).
+    """
     if df_malla is None:
         df_malla = leer_malla(path_malla)
-    df_actas  = leer_actas(path_actas)
+    df_actas = leer_actas(path_actas)
+    avisos = list(df_malla.attrs.get("avisos", [])) + list(df_actas.attrs.get("avisos", []))
 
     metricas_dag = calcular_metricas_grafo(df_malla)
     por_codigo = metricas_dag["por_codigo"]
+    if metricas_dag["tiene_ciclos"]:
+        avisos.append("Los prerrequisitos forman un ciclo: el factor de retraso d(v) no se puede calcular "
+                      "y se dejó en 1. Revisa la columna de prerrequisitos.")
 
-    df = df_malla.merge(df_actas, on="codigo", how="left")
+    df = df_malla.copy()
+    df["_clave"] = df["codigo"].astype(str).str.strip().str.upper()
+    df = df.merge(df_actas.rename(columns={"codigo": "_clave"}), on="_clave", how="left")
 
-    # Completar sin datos
-    for idx, row in df.iterrows():
-        if pd.isna(row.get("pct_aprob")):
-            val = estimaciones.get(row["codigo"], 80.0)
-            df.at[idx, "pct_aprob"]   = float(val)
-            df.at[idx, "fuente"]      = "Estimado contextual"
-            df.at[idx, "es_estimado"] = True
+    sin_malla = sorted(set(df_actas["codigo"]) - set(df["_clave"]))
+    if sin_malla:
+        muestra = ", ".join(sin_malla[:8]) + ("…" if len(sin_malla) > 8 else "")
+        avisos.append(f"{len(sin_malla)} código(s) de las actas no están en la malla y se ignoraron: {muestra}.")
 
+    df["es_estimado"] = df["pct_aprob"].isna()
+    df["fuente"] = df["fuente"].fillna("Sin datos en las actas")
     df["pct_aprob"] = df["pct_aprob"].astype(float)
-    df["es_estimado"] = [bool(v) if pd.notna(v) else False for v in df["es_estimado"]]
-    df["factor_bloqueo"] = [por_codigo.get(str(c).strip().upper(), {}).get("factor_bloqueo", 0) for c in df["codigo"]]
-    df["factor_retraso"] = [por_codigo.get(str(c).strip().upper(), {}).get("factor_retraso", 1) for c in df["codigo"]]
-    df["complejidad"] = [por_codigo.get(str(c).strip().upper(), {}).get("complejidad", 1) for c in df["codigo"]]
+    df["factor_bloqueo"] = [por_codigo[c]["factor_bloqueo"] for c in df["_clave"]]
+    df["factor_retraso"] = [por_codigo[c]["factor_retraso"] for c in df["_clave"]]
+    df["complejidad"] = [por_codigo[c]["complejidad"] for c in df["_clave"]]
     df["indice_estres"] = (df["complejidad"] * (100.0 - df["pct_aprob"]) / 100.0).round(2)
+    df = df.drop(columns="_clave")
 
-    df_real    = df[~df["es_estimado"]]
-    n_criticas = int((df_real["pct_aprob"] < 55).sum())
-    pct_prom   = round(float(df_real["pct_aprob"].mean()), 1) if len(df_real) else 0
+    df_real = df[~df["es_estimado"]]
+    n_sin = int(df["es_estimado"].sum())
+    if n_sin:
+        avisos.append(f"{n_sin} de {len(df)} asignaturas no aparecen en las actas: se muestran como «sin dato» "
+                      "y no entran en los cálculos.")
+    n_criticas = int((df_real["pct_aprob"] < umbral_critico).sum())
+    pct_prom = round(float(df_real["pct_aprob"].mean()), 1) if len(df_real) else 0
+
+    ranking = [
+        {"codigo": r.codigo, "nombre": r.nombre, "semestre": int(r.semestre), "pct": float(r.pct_aprob),
+         "bloqueo": int(r.factor_bloqueo), "retraso": int(r.factor_retraso), "complejidad": int(r.complejidad),
+         "estres": float(r.indice_estres)}
+        for r in df_real.sort_values(["indice_estres", "complejidad", "codigo"],
+                                     ascending=[False, False, True]).head(TOP_RANKING).itertuples()
+    ]
 
     js_data = [
         {
-            "sem":      int(r.semestre),
-            "fila":     int(r.fila),
-            "nombre":   str(r.nombre),
-            "codigo":   str(r.codigo),
-            "pct":      float(round(r.pct_aprob, 1)),
-            "area":     str(r.area),
-            "creditos": int(r.creditos),
-            "prereq":   str(r.prerrequisitos),
-            "fuente":   str(r.fuente),
-            "estimado": bool(r.es_estimado),
-            "bloqueo":  int(r.factor_bloqueo),
-            "retraso":  int(r.factor_retraso),
+            "sem":         int(r.semestre),
+            "fila":        int(r.fila),
+            "nombre":      str(r.nombre),
+            "codigo":      str(r.codigo),
+            "pct":         _num(round(r.pct_aprob, 1)) if not r.es_estimado else None,
+            "area":        str(r.area),
+            "creditos":    int(r.creditos),
+            "prereq":      str(r.prerrequisitos),
+            "fuente":      str(r.fuente),
+            "estimado":    bool(r.es_estimado),
+            "bloqueo":     int(r.factor_bloqueo),
+            "retraso":     int(r.factor_retraso),
             "complejidad": int(r.complejidad),
-            "estres":   float(r.indice_estres),
+            "estres":      None if r.es_estimado else float(r.indice_estres),
         }
         for r in df.itertuples()
     ]
@@ -353,6 +484,8 @@ def procesar(path_malla, path_actas,
     return {
         "df":                df,
         "js_data":           js_data,
+        "ranking":           ranking,
+        "avisos":            avisos,
         "n_asignaturas":     len(df),
         "n_con_datos":       int(len(df_real)),
         "n_criticas":        n_criticas,
@@ -364,269 +497,372 @@ def procesar(path_malla, path_actas,
 
 
 # ─────────────────────────────────────────────────────────────────
-# Generación del HTML
+# Generación del reporte HTML (autocontenido: se ve igual embebido o descargado)
 # ─────────────────────────────────────────────────────────────────
+def _json_en_script(obj) -> str:
+    """JSON seguro dentro de <script>: un nombre con «</script>» o «<!--» no puede cerrar el bloque."""
+    return (json.dumps(obj, ensure_ascii=False)
+            .replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
+            .replace("\u2028", "\\u2028").replace("\u2029", "\\u2029"))
+
+
 def generar_html(resultado: dict, carrera, periodo: str) -> str:
-    """Genera el HTML completo del dashboard a partir del resultado de procesar()."""
+    """Genera el reporte HTML completo a partir del resultado de procesar().
 
-    df       = resultado["df"]
-    js_data  = resultado["js_data"]
-    N_SEMS   = int(df["semestre"].max())
-    MAX_FILA = int(df["fila"].max())
-    FECHA    = datetime.now().strftime("%d/%m/%Y %H:%M")
-    DATA_JS  = json.dumps(js_data, ensure_ascii=False)
+    Todo texto que viene de los archivos o de la base se escapa: los nombres se pintan con
+    textContent desde un JSON seguro y los del encabezado con html.escape.
+    """
+    e = html.escape
+    datos = {
+        "cursos": resultado["js_data"],
+        "ranking": resultado["ranking"],
+        "avisos": resultado.get("avisos", []),
+        "umbrales": {"verde": carrera.umbral_verde, "amarillo": carrera.umbral_amarillo,
+                     "naranjo": carrera.umbral_naranjo},
+        "resumen": {k: resultado[k] for k in ("n_asignaturas", "n_con_datos", "pct_promedio", "complejidad_total",
+                                              "n_aristas", "tiene_ciclos")},
+    }
+    sub = " · ".join(e(str(x)) for x in (carrera.codigo, carrera.campus, f"Período {periodo}") if x)
+    reemplazos = {
+        "__TITULO__": e(f"Estrés de malla — {carrera.nombre} · {periodo}"),
+        "__CARRERA__": e(carrera.nombre),
+        "__SUB__": sub,
+        "__FECHA__": datetime.now().strftime("%d/%m/%Y %H:%M"),
+        "__DATOS__": _json_en_script(datos),
+    }
+    # Una sola pasada: un nombre que contenga «__DATOS__» no se vuelve a reemplazar
+    return re.sub(r"__(TITULO|CARRERA|SUB|FECHA|DATOS)__", lambda m: reemplazos[m.group(0)], _PLANTILLA)
 
-    VV = carrera.umbral_verde
-    VA = carrera.umbral_amarillo
-    VN = carrera.umbral_naranjo
 
-    df_real  = df[~df["es_estimado"]]
-    criticas = df_real[df_real["pct_aprob"] < VA].sort_values("pct_aprob")
-    risk_html = " &nbsp;·&nbsp; ".join(
-        f'{r.nombre} <strong>{r.codigo}</strong> ({r.pct_aprob}%)'
-        for r in criticas.itertuples()
-    ) or "Ninguna asignatura crítica con datos reales."
-
-    return f"""<!DOCTYPE html>
+_PLANTILLA = """<!DOCTYPE html>
 <html lang="es">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Estrés de Malla — {carrera.nombre}</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css">
+<title>__TITULO__</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap">
 <style>
-*,*::before,*::after{{box-sizing:border-box;margin:0;padding:0;}}
-:root{{--bg:#fff;--bg2:#f5f5f3;--bg3:#eeede9;--t1:#1a1a18;--t2:#5a5a56;--t3:#9a9a94;
-      --b1:rgba(0,0,0,.18);--b2:rgba(0,0,0,.10);--b3:rgba(0,0,0,.06);--r:8px;--rl:12px;}}
-@media(prefers-color-scheme:dark){{:root{{--bg:#1c1c1a;--bg2:#252523;--bg3:#2e2e2b;
-  --t1:#e8e8e2;--t2:#a0a09a;--t3:#606060;
-  --b1:rgba(255,255,255,.18);--b2:rgba(255,255,255,.10);--b3:rgba(255,255,255,.06);}}}}
-body{{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
-      background:var(--bg3);color:var(--t1);min-height:100vh;}}
-.hdr{{background:var(--bg);border-bottom:.5px solid var(--b2);
-      padding:16px 22px 13px;position:sticky;top:0;z-index:100;}}
-.hdr h1{{font-size:16px;font-weight:600;}}
-.hdr p{{font-size:11px;color:var(--t2);margin-top:2px;}}
-.legend{{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px;}}
-.leg{{display:flex;align-items:center;gap:4px;font-size:10px;color:var(--t2);}}
-.leg-dot{{width:10px;height:10px;border-radius:2px;flex-shrink:0;}}
-.leg-stripe{{width:10px;height:10px;border-radius:2px;border:.5px solid #999;opacity:.7;
-  background:repeating-linear-gradient(135deg,#ccc 0,#ccc 1.5px,transparent 1.5px,transparent 4px);}}
-.main{{padding:16px 16px 40px;max-width:1500px;margin:0 auto;}}
-.filters{{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:11px;}}
-.fbtn{{font-size:10.5px;border:.5px solid var(--b2);border-radius:20px;padding:3px 11px;
-       cursor:pointer;background:transparent;color:var(--t2);font-family:inherit;}}
-.fbtn.active,.fbtn:hover{{background:#e6f0fb;color:#1a5fa5;border-color:#a8ccf0;}}
-.gw{{background:var(--bg);border-radius:var(--rl);border:.5px solid var(--b2);
-     padding:13px;overflow-x:auto;}}
-.grid{{display:grid;gap:3px;}}
-.sh{{font-size:9.5px;font-weight:600;color:var(--t2);text-align:center;
-     padding:3px 2px 6px;border-bottom:1.5px solid var(--b2);}}
-.sh span{{display:block;font-size:8px;font-weight:400;opacity:.55;}}
-.al{{font-size:7.5px;color:var(--t3);writing-mode:vertical-rl;transform:rotate(180deg);
-     display:flex;align-items:center;justify-content:center;border-right:2px solid var(--b3);}}
-.cell{{border-radius:5px;padding:4px 5px;cursor:pointer;border:.5px solid transparent;
-       transition:transform .1s,box-shadow .1s;min-height:62px;display:flex;
-       flex-direction:column;justify-content:space-between;position:relative;}}
-.cell:hover{{transform:scale(1.07);z-index:20;box-shadow:0 4px 18px rgba(0,0,0,.15);}}
-.cell.empty{{background:transparent!important;border-color:transparent!important;
-             cursor:default;min-height:62px;}}
-.cell.empty:hover{{transform:none;box-shadow:none;}}
-.cn{{font-size:8px;font-weight:600;line-height:1.3;}}
-.cc{{font-size:7.5px;opacity:.6;margin-top:1px;font-family:monospace;}}
-.cb{{display:flex;align-items:center;margin-top:3px;}}
-.cp{{font-size:10px;font-weight:700;}}
-.bb{{height:3px;border-radius:2px;flex:1;margin-left:4px;}}
-.bf{{height:3px;border-radius:2px;}}
-.ed{{position:absolute;top:3px;right:3px;width:6px;height:6px;
-     border-radius:50%;background:#999;opacity:.55;}}
-#tt{{position:fixed;background:var(--bg);border:.5px solid var(--b1);border-radius:10px;
-     padding:10px 13px;font-size:11px;pointer-events:none;z-index:9999;max-width:248px;
-     box-shadow:0 6px 24px rgba(0,0,0,.17);display:none;}}
-.tn{{font-weight:600;font-size:12.5px;color:var(--t1);margin-bottom:5px;line-height:1.3;}}
-.tr{{display:flex;justify-content:space-between;gap:8px;color:var(--t2);margin-top:2px;font-size:10.5px;}}
-.tv{{color:var(--t1);font-weight:500;text-align:right;max-width:145px;line-height:1.3;}}
-.stats{{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin-top:13px;}}
-@media(max-width:700px){{.stats{{grid-template-columns:repeat(2,1fr);}}}}
-.stat{{background:var(--bg);border:.5px solid var(--b2);border-radius:var(--r);padding:11px 13px;}}
-.sl{{font-size:10px;color:var(--t2);font-weight:500;}}
-.sv{{font-size:26px;font-weight:700;color:var(--t1);margin-top:3px;letter-spacing:-1px;}}
-.ss{{font-size:9.5px;color:var(--t3);margin-top:2px;}}
-.st{{font-size:10.5px;font-weight:600;color:var(--t2);
-     text-transform:uppercase;letter-spacing:.5px;margin:15px 0 7px;}}
-.sg{{display:grid;grid-template-columns:repeat(2,1fr);gap:4px 18px;}}
-.sr{{display:flex;align-items:center;gap:7px;}}
-.sl2{{font-size:10px;color:var(--t2);width:58px;flex-shrink:0;}}
-.sb{{flex:1;height:9px;background:var(--bg2);border-radius:4px;overflow:hidden;}}
-.sf{{height:9px;border-radius:4px;}}
-.sp{{font-size:10px;font-weight:700;width:36px;text-align:right;flex-shrink:0;}}
-.rb{{margin-top:12px;padding:9px 13px;border-radius:var(--r);border:.5px solid #f0a09a;
-     background:#fdecea;font-size:11px;color:#7f1d1d;
-     display:flex;align-items:flex-start;gap:7px;line-height:1.5;}}
-.ib{{margin-top:7px;padding:7px 13px;border-radius:var(--r);border:.5px solid var(--b2);
-     background:var(--bg2);font-size:10.5px;color:var(--t2);
-     display:flex;align-items:flex-start;gap:7px;line-height:1.5;}}
-@media(prefers-color-scheme:dark){{.rb{{border-color:#7a1515;background:#3d0a0a;color:#f28585;}}}}
-.ft{{text-align:center;font-size:10px;color:var(--t3);margin-top:26px;padding-bottom:14px;}}
+:root{
+  --brand:#1D6B55;--brand-strong:#12392E;--brand-soft:#E7F1EC;--brand-line:#C6DDD2;
+  --bg:#F6F6F2;--surface:#FFFFFF;--surface-2:#F4F4EF;--ink:#191B16;--ink-2:#5B5E56;--ink-3:#6B6E66;
+  --line:#E2E2DC;--line-2:#ECECE6;
+  --ok:#1F6B40;--ok-bg:#E9F6EE;--ok-bd:#A8D5B8;--ok-bar:#2A9D5C;
+  --mod:#7A4F00;--mod-bg:#FBF3E1;--mod-bd:#EED39A;--mod-bar:#C98A1B;
+  --alto:#8A3A10;--alto-bg:#FBEDE4;--alto-bd:#F0BE9C;--alto-bar:#DD6F2E;
+  --crit:#8E2318;--crit-bg:#FAE9E6;--crit-bd:#EFAAA0;--crit-bar:#C73C2E;
+  --font:"Hanken Grotesk","Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,"Cascadia Mono",Consolas,monospace;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font);background:var(--bg);color:var(--ink);font-size:14px;line-height:1.45;
+  -webkit-font-smoothing:antialiased}
+:where(a,button,select,input,[tabindex]):focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.wrap{max-width:1440px;margin:0 auto;padding:20px 20px 40px}
+header.top{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:flex-end;margin-bottom:16px}
+.eyebrow{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--brand)}
+h1{font-size:22px;font-weight:800;letter-spacing:-.01em;margin-top:2px}
+.sub{color:var(--ink-2);font-size:13px;margin-top:2px}
+.generado{color:var(--ink-3);font-size:12px}
+h2{font-size:15px;font-weight:700;margin-bottom:4px}
+.ayuda{color:var(--ink-2);font-size:12.5px;margin-bottom:12px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:14px}
+.avisos{list-style:none;background:#E8F0F9;border-radius:10px;padding:10px 14px;font-size:12.5px;margin-bottom:14px}
+.avisos li+li{margin-top:3px}
+.alerta{background:var(--crit-bg);color:var(--crit);border:1px solid var(--crit-bd);border-radius:10px;
+  padding:10px 14px;font-size:13px;margin-bottom:14px}
+.kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-bottom:14px}
+@media(max-width:1000px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:560px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.kpi .l{font-size:12px;color:var(--ink-2);font-weight:600}
+.kpi .v{font-size:26px;font-weight:800;letter-spacing:-.02em;margin-top:2px;font-variant-numeric:tabular-nums}
+.kpi .s{font-size:11.5px;color:var(--ink-3)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{font-size:11px;font-weight:700;color:var(--ink-2);text-transform:uppercase;letter-spacing:.04em;text-align:left;
+  padding:8px 10px;border-bottom:1px solid var(--line)}
+td{padding:9px 10px;border-bottom:1px solid var(--line-2);vertical-align:middle}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+tr:last-child td{border-bottom:none}
+.tabla-scroll{overflow-x:auto}
+.cod{font-family:var(--mono);font-size:11.5px;color:var(--ink-2)}
+.ebar{display:flex;align-items:center;gap:8px;min-width:140px}
+.ebar span{font-weight:700;width:42px;text-align:right;font-variant-numeric:tabular-nums}
+.ebar i{display:block;height:8px;border-radius:4px;background:var(--crit-bar)}
+.ebar b{flex:1;height:8px;border-radius:4px;background:var(--surface-2);overflow:hidden;display:block}
+.pill{display:inline-block;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:99px}
+.controles{display:flex;gap:10px 18px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:99px;padding:2px;background:var(--surface-2)}
+.seg button{border:0;background:transparent;font:inherit;font-size:12.5px;font-weight:600;color:var(--ink-2);
+  padding:5px 12px;border-radius:99px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--surface);color:var(--brand-strong);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+label.ctl{font-size:12.5px;color:var(--ink-2);display:inline-flex;align-items:center;gap:6px}
+select{font:inherit;font-size:12.5px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}
+.leyenda{display:flex;gap:6px 14px;flex-wrap:wrap;font-size:12px;color:var(--ink-2);margin-bottom:10px}
+.leyenda span{display:inline-flex;align-items:center;gap:5px}
+.leyenda i{width:12px;height:12px;border-radius:3px;border:1px solid;display:inline-block}
+.malla-zona{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:14px;align-items:start}
+@media(max-width:900px){.malla-zona{grid-template-columns:1fr}}
+.malla{overflow-x:auto;padding-bottom:4px}
+.cols{display:grid;gap:6px;grid-auto-flow:column;grid-auto-columns:minmax(108px,1fr)}
+.col h3{font-size:11.5px;font-weight:700;color:var(--ink-2);text-align:center;padding:2px 0 6px;
+  border-bottom:2px solid var(--line);margin-bottom:6px}
+.col h3 small{display:block;font-weight:500;color:var(--ink-3)}
+.cel{display:flex;flex-direction:column;justify-content:space-between;width:100%;min-height:70px;text-align:left;
+  font:inherit;border:1px solid;border-radius:8px;padding:6px 7px;margin-bottom:6px;cursor:pointer;
+  transition:transform .1s,box-shadow .1s}
+.cel:hover{transform:translateY(-1px);box-shadow:0 3px 10px rgba(0,0,0,.10)}
+.cel[aria-pressed=true]{outline:2px solid var(--brand-strong);outline-offset:1px}
+.cel.tenue{opacity:.18}
+.cel .nm{font-size:11.5px;font-weight:700;line-height:1.25}
+.cel .cd{font-family:var(--mono);font-size:10.5px;opacity:.85}
+.cel .vl{font-size:13px;font-weight:800;margin-top:4px;font-variant-numeric:tabular-nums}
+.cel.sin{background:var(--surface-2);color:var(--ink-2);border-style:dashed;border-color:#C9C9C2}
+.detalle{position:sticky;top:12px}
+.detalle dl{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:13px;margin-top:8px}
+.detalle dt{color:var(--ink-2)}
+.detalle dd{font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+.detalle .vacio{color:var(--ink-3);font-size:13px}
+.sems{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 24px}
+@media(max-width:640px){.sems{grid-template-columns:1fr}}
+.sem{display:grid;grid-template-columns:88px 1fr 48px;gap:8px;align-items:center;font-size:12.5px}
+.sem .b{height:10px;background:var(--surface-2);border-radius:5px;overflow:hidden}
+.sem .b i{display:block;height:100%;border-radius:5px}
+.sem .p{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.metodo{font-size:12px;color:var(--ink-2)}
+.metodo p+p{margin-top:4px}
+footer{text-align:center;color:var(--ink-3);font-size:11.5px;margin-top:18px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+@media print{.controles,.detalle{display:none}.malla-zona{grid-template-columns:1fr}body{background:#fff}}
 </style>
 </head>
 <body>
-<div id="tt"></div>
-<div class="hdr">
-  <h1>{carrera.nombre} — {carrera.codigo} · Estrés de Malla</h1>
-  <p>{carrera.campus} · Período {periodo} · Generado el {FECHA}</p>
-  <div class="legend">
-    <div class="leg"><div class="leg-dot" style="background:#2a9d5c"></div>≥ {VV}% sin riesgo</div>
-    <div class="leg"><div class="leg-dot" style="background:#f4a922"></div>{VA}–{VV-1}% moderado</div>
-    <div class="leg"><div class="leg-dot" style="background:#e8693a"></div>{VN}–{VA-1}% alto</div>
-    <div class="leg"><div class="leg-dot" style="background:#c0392b"></div>&lt; {VN}% crítico</div>
-    <div class="leg"><div class="leg-stripe"></div>sin dato histórico</div>
-  </div>
-</div>
-<div class="main">
-  <div class="filters" id="filters"></div>
-  <div class="gw"><div class="grid" id="grid"></div></div>
-  <div class="stats" id="stats"></div>
-  <div class="st">Promedio de aprobación por semestre</div>
-  <div class="gw" style="padding:12px 14px"><div class="sg" id="ssem"></div></div>
-  <div class="rb">
-    <i class="ti ti-alert-triangle" style="font-size:15px;flex-shrink:0;margin-top:1px"></i>
-    <span><strong>{len(criticas)} asignaturas con datos reales y aprobación &lt; {VA}%</strong>
-    — cuellos de botella que afectan titulación oportuna:<br>
-    <span style="margin-top:3px;display:inline-block">{risk_html}</span></span>
-  </div>
-  <div class="ib">
-    <i class="ti ti-info-circle" style="font-size:14px;flex-shrink:0;margin-top:1px"></i>
-    <span>Asignaturas con punto gris ● = sin historial de reprobación.
-    Valores son estimaciones contextuales. Actualizar al subir actas reales.</span>
-  </div>
-  <div class="ft">{carrera.nombre} · {carrera.campus} · {FECHA}</div>
-</div>
+<main class="wrap" id="contenido">
+  <header class="top">
+    <div>
+      <div class="eyebrow">Estrés de malla · SIGA-DSS</div>
+      <h1>__CARRERA__</h1>
+      <div class="sub">__SUB__</div>
+    </div>
+    <div class="generado">Generado el __FECHA__</div>
+  </header>
+
+  <ul class="avisos" id="avisos" hidden aria-label="Cómo se leyeron los archivos"></ul>
+  <div class="alerta" id="alerta" role="note" hidden></div>
+  <section class="kpis" id="kpis" aria-label="Resumen"></section>
+
+  <section class="card" aria-labelledby="t-ranking">
+    <h2 id="t-ranking">Dónde intervenir primero: índice de estrés e(v)</h2>
+    <p class="ayuda">e(v) = c(v) × reprobación. Combina cuánto bloquea la asignatura en la malla
+      (complejidad c(v) = bloqueo b(v) + retraso d(v)) con cuántos estudiantes la reprueban.
+      Solo incluye asignaturas con datos en las actas.</p>
+    <div class="tabla-scroll" tabindex="0" role="region" aria-label="Ranking del índice de estrés">
+      <table>
+        <thead><tr><th class="n">#</th><th>Asignatura</th><th class="n">Sem.</th><th class="n">Aprobación</th>
+          <th class="n" title="Factor de bloqueo">b(v)</th><th class="n" title="Factor de retraso">d(v)</th>
+          <th class="n" title="Complejidad">c(v)</th><th>Índice e(v)</th></tr></thead>
+        <tbody id="ranking"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="t-malla">
+    <h2 id="t-malla">Malla</h2>
+    <p class="ayuda">Elige una asignatura para ver su detalle. Las grises no aparecen en las actas.</p>
+    <div class="controles">
+      <div class="seg" role="group" aria-label="Colorear por">
+        <button type="button" data-modo="aprob" aria-pressed="true">Aprobación</button>
+        <button type="button" data-modo="estres" aria-pressed="false">Índice de estrés</button>
+      </div>
+      <label class="ctl">Área <select id="f-area"><option value="">Todas</option></select></label>
+      <label class="ctl"><input type="checkbox" id="f-datos"> Solo con datos</label>
+    </div>
+    <div class="leyenda" id="leyenda"></div>
+    <div class="malla-zona">
+      <div class="malla" tabindex="0" role="region" aria-label="Malla por semestre"><div class="cols" id="cols"></div></div>
+      <aside class="card detalle" id="detalle" aria-live="polite">
+        <h2>Detalle</h2>
+        <p class="vacio">Selecciona una asignatura de la malla o del ranking.</p>
+      </aside>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="t-sem">
+    <h2 id="t-sem">Aprobación promedio por semestre</h2>
+    <p class="ayuda">Promedio de las asignaturas con datos de cada semestre.</p>
+    <div class="sems" id="sems"></div>
+  </section>
+
+  <section class="card metodo" aria-labelledby="t-met">
+    <h2 id="t-met">Cómo se calcula</h2>
+    <p><strong>Bloqueo b(v)</strong>: asignaturas que dependen de v (directa o indirectamente).
+      <strong>Retraso d(v)</strong>: largo de la cadena de prerrequisitos más larga que pasa por v.
+      <strong>Complejidad</strong> c(v) = b(v) + d(v); C(G) es la suma de toda la malla (Heileman et al., 2018).</p>
+    <p><strong>Aprobación</strong>: 100 − % de reprobación de las actas (promedio de los dos períodos más
+      recientes cuando hay dos). <strong>e(v)</strong> = c(v) × (1 − aprobación/100).</p>
+  </section>
+  <footer>__CARRERA__ · SIGA-DSS · __FECHA__</footer>
+</main>
 <script>
-const DATA={DATA_JS};
-const VV={VV},VA={VA},VN={VN},NS={N_SEMS},MF={MAX_FILA};
-const DK=matchMedia('(prefers-color-scheme:dark)').matches;
-function gc(p){{
-  if(DK){{
-    if(p>=VV)return{{bg:"#0d3320",tx:"#6fcf97",br:"#27ae60",bd:"#1a6641"}};
-    if(p>=VA)return{{bg:"#3d2a00",tx:"#f6c142",br:"#f4a922",bd:"#7a5a00"}};
-    if(p>=VN)return{{bg:"#3d1400",tx:"#f4976c",br:"#e8693a",bd:"#8a3010"}};
-    return{{bg:"#3d0a0a",tx:"#f28585",br:"#c0392b",bd:"#7a1515"}};
-  }}
-  if(p>=VV)return{{bg:"#e6f4ec",tx:"#1a5e35",br:"#2a9d5c",bd:"#a8d5b8"}};
-  if(p>=VA)return{{bg:"#fef7e6",tx:"#7a4f00",br:"#f4a922",bd:"#f5d080"}};
-  if(p>=VN)return{{bg:"#fdf0eb",tx:"#7a2e10",br:"#e8693a",bd:"#f0b89a"}};
-  return{{bg:"#fdecea",tx:"#7f1d1d",br:"#c0392b",bd:"#f0a09a"}};
-}}
-const g=document.getElementById('grid');
-g.style.gridTemplateColumns='36px '+Array(NS).fill('minmax(88px,1fr)').join(' ');
-g.style.minWidth=Math.max(800,NS*100)+'px';
-g.appendChild(document.createElement('div'));
-for(let s=1;s<=NS;s++){{
-  const h=document.createElement('div');h.className='sh';
-  h.innerHTML=`S${{s}}<span>Semestre ${{s}}</span>`;g.appendChild(h);
-}}
-for(let f=0;f<=MF;f++){{
-  const ri=DATA.filter(d=>d.fila===f);
-  const al=document.createElement('div');al.className='al';
-  if(ri.length){{al.textContent=ri[0].area;al.style.color='#888';al.style.fontSize='7.5px';}}
-  g.appendChild(al);
-  for(let s=1;s<=NS;s++){{
-    const item=DATA.find(d=>d.sem===s&&d.fila===f);
-    const cell=document.createElement('div');
-    if(!item){{cell.className='cell empty';}}
-    else{{
-      const c=gc(item.pct);
-      cell.className='cell';cell.style.background=c.bg;cell.style.borderColor=c.bd;
-      cell.dataset.code=item.codigo;cell.dataset.area=item.area;
-      if(item.estimado)cell.style.backgroundImage=
-        'repeating-linear-gradient(135deg,rgba(0,0,0,.03) 0,rgba(0,0,0,.03) 2px,transparent 2px,transparent 8px)';
-      cell.innerHTML=`
-        ${{item.estimado?'<div class="ed"></div>':''}}
-        <div><div class="cn" style="color:${{c.tx}}">${{item.nombre}}</div>
-        <div class="cc" style="color:${{c.tx}}">${{item.codigo}}</div></div>
-        <div class="cb"><span class="cp" style="color:${{c.tx}}">${{item.pct}}%</span>
-        <div class="bb" style="background:${{c.bd}}55">
-          <div class="bf" style="width:${{item.pct}}%;background:${{c.br}}"></div>
-        </div></div>`;
-      cell.addEventListener('mouseenter',e=>ts(e,item,c));
-      cell.addEventListener('mousemove',tm);
-      cell.addEventListener('mouseleave',th);
-    }}
-    g.appendChild(cell);
-  }}
-}}
-const tt=document.getElementById('tt');
-function ts(e,d,c){{
-  const rk=d.pct>=VV?'Sin riesgo':d.pct>=VA?'Moderado':d.pct>=VN?'Alto':'⚠ Crítico';
-  const im=d.pct<VN?'Bloquea titulación':d.pct<VA?'Retrasa progresión':d.pct<VV?'Observar':'—';
-  tt.innerHTML=`<div class="tn">${{d.nombre}}</div>
-    <div class="tr"><span>Código</span><span class="tv" style="font-family:monospace">${{d.codigo}}</span></div>
-    <div class="tr"><span>Semestre</span><span class="tv">${{d.sem}}°</span></div>
-    <div class="tr"><span>Área</span><span class="tv">${{d.area}}</span></div>
-    <div class="tr"><span>Créditos</span><span class="tv">${{d.creditos}}</span></div>
-    <div class="tr"><span>Aprobación</span>
-      <span class="tv" style="color:${{c.br}};font-weight:700">
-        ${{d.pct}}% <span style="opacity:.7">(${{(100-d.pct).toFixed(1)}}% reprob.)</span></span></div>
-    <div class="tr"><span>Fuente</span><span class="tv">${{d.fuente}}</span></div>
-    <div class="tr"><span>Riesgo</span><span class="tv" style="color:${{c.br}}">${{rk}}</span></div>
-    <div class="tr"><span>Impacto</span><span class="tv">${{im}}</span></div>
-    <div class="tr"><span>Bloqueo b(v) / Retraso d(v)</span><span class="tv">${{d.bloqueo ?? 0}} / ${{d.retraso ?? 1}}</span></div>
-    <div class="tr"><span>Complejidad c(v)</span><span class="tv">${{d.complejidad ?? 1}} (estrés ${{d.estres ?? 0}})</span></div>
-    <div class="tr"><span>Prerrequisitos</span><span class="tv">${{d.prereq}}</span></div>`;
-  tt.style.display='block';tm(e);
-}}
-function tm(e){{
-  let x=e.clientX+14,y=e.clientY+14;
-  if(x+255>window.innerWidth)x=e.clientX-255;
-  if(y+265>window.innerHeight)y=e.clientY-265;
-  tt.style.left=x+'px';tt.style.top=y+'px';
-}}
-function th(){{tt.style.display='none';}}
-const areas=[...new Set(DATA.map(d=>d.area))];
-const fe=document.getElementById('filters');
-['Todas','Solo reales','Solo estimados',...areas].forEach((lb,i)=>{{
-  const b=document.createElement('button');
-  b.className='fbtn'+(i===0?' active':'');b.textContent=lb;
-  b.addEventListener('click',()=>{{
-    document.querySelectorAll('.fbtn').forEach(x=>x.classList.remove('active'));
-    b.classList.add('active');
-    document.querySelectorAll('.cell:not(.empty)').forEach(cell=>{{
-      const it=DATA.find(d=>d.codigo===cell.dataset.code);
-      if(!it){{cell.style.opacity='1';return;}}
-      if(i===0)cell.style.opacity='1';
-      else if(i===1)cell.style.opacity=it.estimado?'0.1':'1';
-      else if(i===2)cell.style.opacity=it.estimado?'1':'0.1';
-      else cell.style.opacity=it.area===lb?'1':'0.1';
-    }});
-  }});
-  fe.appendChild(b);
-}});
-const rd=DATA.filter(d=>!d.estimado);
-const av=rd.length?(rd.reduce((a,b)=>a+b.pct,0)/rd.length).toFixed(1):0;
-const cr=rd.filter(d=>d.pct<VN),ri=rd.filter(d=>d.pct<VA);
-const lw=rd.reduce((a,b)=>a.pct<b.pct?a:b,rd[0]||{{}});
-document.getElementById('stats').innerHTML=`
-  <div class="stat"><div class="sl">Aprobación promedio real</div>
-    <div class="sv">${{av}}%</div><div class="ss">${{rd.length}} asignaturas con datos</div></div>
-  <div class="stat"><div class="sl">Asignaturas críticas</div>
-    <div class="sv" style="color:#c0392b">${{cr.length}}</div>
-    <div class="ss">aprobación &lt; ${{VN}}%</div></div>
-  <div class="stat"><div class="sl">En zona de riesgo</div>
-    <div class="sv" style="color:#e8693a">${{ri.length}}</div>
-    <div class="ss">aprobación &lt; ${{VA}}%</div></div>
-  <div class="stat"><div class="sl">Mayor reprobación</div>
-    <div class="sv" style="font-size:11px;line-height:1.3;margin-top:5px">${{lw.nombre||'—'}}</div>
-    <div class="ss">${{lw.pct||0}}% · S${{lw.sem||'?'}}</div></div>`;
-const se=document.getElementById('ssem');
-for(let s=1;s<=NS;s++){{
-  const sd=DATA.filter(d=>d.sem===s);if(!sd.length)continue;
-  const av2=sd.reduce((a,b)=>a+b.pct,0)/sd.length;
-  const c=gc(av2);const row=document.createElement('div');row.className='sr';
-  row.innerHTML=`<span class="sl2">S${{s}}° sem.</span>
-    <div class="sb"><div class="sf" style="width:${{av2.toFixed(0)}}%;background:${{c.br}}"></div></div>
-    <span class="sp" style="color:${{c.br}}">${{av2.toFixed(0)}}%</span>`;
-  se.appendChild(row);
-}}
+const D = __DATOS__;
+const U = D.umbrales, C = D.cursos, R = D.resumen;
+const $ = (s) => document.querySelector(s);
+const el = (tag, props = {}, ...hijos) => {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === 'class') n.className = v; else if (k === 'text') n.textContent = v;
+    else if (k === 'style') n.style.cssText = v; else n.setAttribute(k, v);
+  }
+  hijos.flat().forEach(h => n.append(h));
+  return n;
+};
+const fmt = (v, d = 1) => v == null ? '—' : Number(v).toLocaleString('es-CL', {minimumFractionDigits: d, maximumFractionDigits: d});
+const NIV = {
+  ok:   {bg:'var(--ok-bg)',   tx:'var(--ok)',   bd:'var(--ok-bd)',   bar:'var(--ok-bar)'},
+  mod:  {bg:'var(--mod-bg)',  tx:'var(--mod)',  bd:'var(--mod-bd)',  bar:'var(--mod-bar)'},
+  alto: {bg:'var(--alto-bg)', tx:'var(--alto)', bd:'var(--alto-bd)', bar:'var(--alto-bar)'},
+  crit: {bg:'var(--crit-bg)', tx:'var(--crit)', bd:'var(--crit-bd)', bar:'var(--crit-bar)'},
+};
+const nivelAprob = p => p >= U.verde ? 'ok' : p >= U.amarillo ? 'mod' : p >= U.naranjo ? 'alto' : 'crit';
+const RIESGO = {ok:'Sin riesgo', mod:'Moderado', alto:'Alto', crit:'Crítico'};
+const conDatos = C.filter(c => !c.estimado);
+const maxE = Math.max(0, ...conDatos.map(c => c.estres));
+// e(v) por tramos relativos al máximo de esta malla
+const cortesE = [0.1, 0.3, 0.6].map(f => +(maxE * f).toFixed(2));
+const nivelEstres = e => maxE <= 0 || e <= 0 ? 'ok' : e >= cortesE[2] ? 'crit' : e >= cortesE[1] ? 'alto' : e >= cortesE[0] ? 'mod' : 'ok';
+let modo = 'aprob', elegido = null;
+
+// Avisos y alerta de criticidad
+if (D.avisos.length) { const ul = $('#avisos'); D.avisos.forEach(a => ul.append(el('li', {text: a}))); ul.hidden = false; }
+const criticas = conDatos.filter(c => c.pct < U.amarillo).sort((a, b) => a.pct - b.pct);
+if (criticas.length) {
+  const a = $('#alerta'); a.hidden = false;
+  a.append(el('strong', {text: `${criticas.length} asignatura(s) con aprobación bajo ${U.amarillo}%: `}),
+    criticas.map(c => `${c.nombre} (${fmt(c.pct)}%)`).join(' · '));
+}
+
+// KPIs
+const kpi = (l, v, s, color) => el('div', {class: 'kpi'}, el('div', {class: 'l', text: l}),
+  el('div', {class: 'v', text: v, style: color ? `color:${color}` : ''}), el('div', {class: 's', text: s}));
+$('#kpis').append(
+  kpi('Aprobación promedio', conDatos.length ? fmt(R.pct_promedio) + '%' : '—', 'asignaturas con datos'),
+  kpi('Críticas', String(conDatos.filter(c => c.pct < U.naranjo).length), `aprobación < ${U.naranjo}%`, 'var(--crit)'),
+  kpi('En riesgo', String(criticas.length), `aprobación < ${U.amarillo}%`, 'var(--alto)'),
+  kpi('Complejidad C(G)', String(R.complejidad_total), `${R.n_aristas} relaciones de prerrequisito`),
+  kpi('Cobertura de actas', `${R.n_con_datos}/${R.n_asignaturas}`, 'asignaturas con datos reales'),
+);
+
+// Ranking e(v)
+const tb = $('#ranking');
+if (!D.ranking.length) tb.append(el('tr', {}, el('td', {colspan: '8', text: 'Ninguna asignatura de la malla aparece en las actas.'})));
+D.ranking.forEach((r, i) => {
+  const n = NIV[nivelAprob(r.pct)];
+  const ancho = maxE ? Math.max(3, r.estres / maxE * 100) : 0;
+  const nombre = el('button', {type: 'button', class: 'linkish', style: 'border:0;background:none;font:inherit;font-weight:700;color:var(--ink);cursor:pointer;text-align:left;padding:0'});
+  nombre.textContent = r.nombre;
+  nombre.addEventListener('click', () => seleccionar(r.codigo, true));
+  tb.append(el('tr', {},
+    el('td', {class: 'n', text: String(i + 1)}),
+    el('td', {}, nombre, el('div', {class: 'cod', text: r.codigo})),
+    el('td', {class: 'n', text: String(r.semestre)}),
+    el('td', {class: 'n'}, el('span', {class: 'pill', text: fmt(r.pct) + '%', style: `background:${n.bg};color:${n.tx}`})),
+    el('td', {class: 'n', text: String(r.bloqueo)}),
+    el('td', {class: 'n', text: String(r.retraso)}),
+    el('td', {class: 'n', text: String(r.complejidad)}),
+    el('td', {}, el('div', {class: 'ebar'}, el('span', {text: fmt(r.estres, 2)}),
+      el('b', {}, el('i', {style: `width:${ancho}%`})))),
+  ));
+});
+
+// Filtros y leyenda
+const areas = [...new Set(C.map(c => c.area))].sort();
+areas.forEach(a => $('#f-area').append(el('option', {value: a, text: a})));
+function leyenda() {
+  const L = $('#leyenda'); L.replaceChildren();
+  const it = (niv, txt) => el('span', {}, el('i', {style: `background:${NIV[niv].bg};border-color:${NIV[niv].bd}`}), txt);
+  if (modo === 'aprob') {
+    L.append(it('ok', `≥ ${U.verde}% sin riesgo`), it('mod', `${U.amarillo}–${U.verde}% moderado`),
+      it('alto', `${U.naranjo}–${U.amarillo}% alto`), it('crit', `< ${U.naranjo}% crítico`));
+  } else {
+    L.append(it('ok', `e(v) < ${fmt(cortesE[0], 2)}`), it('mod', `${fmt(cortesE[0], 2)}–${fmt(cortesE[1], 2)}`),
+      it('alto', `${fmt(cortesE[1], 2)}–${fmt(cortesE[2], 2)}`), it('crit', `≥ ${fmt(cortesE[2], 2)} (máx. ${fmt(maxE, 2)})`));
+  }
+  L.append(el('span', {}, el('i', {style: 'background:var(--surface-2);border-color:#C9C9C2;border-style:dashed'}), 'sin dato'));
+}
+
+// Malla por semestre
+const nSem = Math.max(...C.map(c => c.sem));
+const botones = new Map();
+function pintarMalla() {
+  const cont = $('#cols'); cont.replaceChildren(); botones.clear();
+  for (let s = 1; s <= nSem; s++) {
+    const delSem = C.filter(c => c.sem === s).sort((a, b) => a.fila - b.fila);
+    const col = el('div', {class: 'col'}, el('h3', {}, `S${s}`, el('small', {text: `Semestre ${s}`})));
+    delSem.forEach(c => {
+      const b = el('button', {type: 'button', class: 'cel', 'aria-pressed': String(elegido === c.codigo)});
+      let valor;
+      if (c.estimado) { b.classList.add('sin'); valor = 'sin dato'; }
+      else {
+        const n = NIV[modo === 'aprob' ? nivelAprob(c.pct) : nivelEstres(c.estres)];
+        b.style.cssText = `background:${n.bg};color:${n.tx};border-color:${n.bd}`;
+        valor = modo === 'aprob' ? fmt(c.pct) + '%' : 'e = ' + fmt(c.estres, 2);
+      }
+      b.append(el('div', {}, el('div', {class: 'nm', text: c.nombre}), el('div', {class: 'cd', text: c.codigo})),
+        el('div', {class: 'vl', text: valor}));
+      b.setAttribute('aria-label', `${c.nombre}, ${c.codigo}, ${c.estimado ? 'sin dato en las actas' : modo === 'aprob' ? 'aprobación ' + fmt(c.pct) + ' por ciento' : 'índice de estrés ' + fmt(c.estres, 2)}`);
+      b.addEventListener('click', () => seleccionar(c.codigo));
+      botones.set(c.codigo, b);
+      col.append(b);
+    });
+    cont.append(col);
+  }
+  filtrar();
+}
+function filtrar() {
+  const area = $('#f-area').value, soloDatos = $('#f-datos').checked;
+  C.forEach(c => { const b = botones.get(c.codigo); if (b) b.classList.toggle('tenue', (area && c.area !== area) || (soloDatos && c.estimado)); });
+}
+function seleccionar(codigo, desplazar) {
+  elegido = codigo;
+  botones.forEach((b, k) => b.setAttribute('aria-pressed', String(k === codigo)));
+  const c = C.find(x => x.codigo === codigo); if (!c) return;
+  if (desplazar) botones.get(codigo)?.scrollIntoView({block: 'nearest', inline: 'center', behavior: 'smooth'});
+  const det = $('#detalle'); det.replaceChildren(el('h2', {text: c.nombre}), el('div', {class: 'cod', text: c.codigo}));
+  const filas = [
+    ['Semestre', `${c.sem}°`], ['Área', c.area], ['Créditos', String(c.creditos)],
+    ['Aprobación', c.estimado ? 'sin dato' : fmt(c.pct) + '%'],
+    ['Reprobación', c.estimado ? '—' : fmt(100 - c.pct) + '%'],
+    ['Riesgo', c.estimado ? '—' : RIESGO[nivelAprob(c.pct)]],
+    ['Bloqueo b(v)', String(c.bloqueo)], ['Retraso d(v)', String(c.retraso)],
+    ['Complejidad c(v)', String(c.complejidad)], ['Índice e(v)', c.estimado ? '—' : fmt(c.estres, 2)],
+    ['Prerrequisitos', c.prereq], ['Fuente', c.fuente],
+  ];
+  det.append(el('dl', {}, filas.flatMap(([k, v]) => [el('dt', {text: k}), el('dd', {text: v})])));
+  // En pantallas angostas el detalle queda bajo la malla: se lleva a la vista
+  if (!desplazar && matchMedia('(max-width: 900px)').matches) det.scrollIntoView({block: 'start', behavior: 'smooth'});
+}
+document.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => {
+  modo = b.dataset.modo;
+  document.querySelectorAll('.seg button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  leyenda(); pintarMalla();
+}));
+$('#f-area').addEventListener('change', filtrar);
+$('#f-datos').addEventListener('change', filtrar);
+leyenda(); pintarMalla();
+
+// Promedio por semestre
+for (let s = 1; s <= nSem; s++) {
+  const sd = conDatos.filter(c => c.sem === s);
+  const fila = el('div', {class: 'sem'}, el('span', {text: `Semestre ${s}`}));
+  if (!sd.length) { fila.append(el('div', {class: 'b'}), el('span', {class: 'p', text: '—', style: 'color:var(--ink-3)'})); }
+  else {
+    const av = sd.reduce((a, b) => a + b.pct, 0) / sd.length, n = NIV[nivelAprob(av)];
+    fila.append(el('div', {class: 'b', role: 'img', 'aria-label': `${fmt(av, 0)} por ciento`}, el('i', {style: `width:${av}%;background:${n.bar}`})),
+      el('span', {class: 'p', text: fmt(av, 0) + '%', style: `color:${n.tx}`}));
+  }
+  $('#sems').append(fila);
+}
 </script>
-</body></html>"""
+</body>
+</html>"""

@@ -1,15 +1,24 @@
 """malla/views.py"""
+import io
 import json
+import logging
+import re
 from pathlib import Path
 
 from django.conf import settings
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
-from django.http import HttpResponse, JsonResponse
+from django.http import Http404, HttpResponse, JsonResponse
+from openpyxl import Workbook
+from openpyxl.styles import Font, PatternFill
 
 from .models import Carrera, Asignatura, AnalisisMalla
-from .engine import procesar, generar_html, malla_desde_catalogo
+from .engine import FormatoInvalido, procesar, generar_html, malla_desde_catalogo
+
+logger = logging.getLogger(__name__)
+_RE_PERIODO = re.compile(r"^[0-9A-Za-z-]{4,10}$")
+_RE_SLUG = re.compile(r"^[a-z0-9-]{1,60}$")
 
 
 # ── Decorador: la organización del usuario debe estar activa ───────
@@ -82,6 +91,8 @@ def subir_excel(request, carrera_pk):
         df_malla_catalogo = None
         if malla_slug and not archivo_malla:
             try:
+                if not _RE_SLUG.match(malla_slug):
+                    raise ValueError(malla_slug)
                 cat_path = Path(settings.BASE_DIR) / "static" / "mallas" / f"{malla_slug}.json"
                 cursos = json.loads(cat_path.read_text(encoding="utf-8"))["cursos"]
                 df_malla_catalogo = malla_desde_catalogo(cursos)
@@ -95,8 +106,13 @@ def subir_excel(request, carrera_pk):
             errores.append("Falta la malla: sube un archivo o elige una existente.")
         if not archivo_actas:
             errores.append("Falta el archivo de actas.")
+        for nombre, archivo in (("malla", archivo_malla), ("actas", archivo_actas)):
+            if archivo and not archivo.name.lower().endswith(".xlsx"):
+                errores.append(f"El archivo de {nombre} debe ser un Excel .xlsx (llegó «{archivo.name}»).")
         if not periodo:
             errores.append("Falta el período (ej: 202510).")
+        elif not _RE_PERIODO.match(periodo):
+            errores.append("El período debe tener entre 4 y 10 letras, números o guiones (ej: 202510).")
         if errores:
             for e in errores:
                 messages.error(request, e)
@@ -120,6 +136,7 @@ def subir_excel(request, carrera_pk):
                 analisis.archivo_malla.path if analisis.archivo_malla else None,
                 analisis.archivo_actas.path,
                 df_malla=df_malla_catalogo,
+                umbral_critico=carrera.umbral_naranjo,
             )
             html = generar_html(resultado, carrera, periodo)
 
@@ -140,10 +157,18 @@ def subir_excel(request, carrera_pk):
             return redirect("malla:ver_analisis", pk=analisis.pk)
 
         except Exception as exc:
+            # Los errores de formato traen un mensaje pensado para el usuario; el resto se registra
+            # y se muestra un mensaje genérico (sin detalles técnicos).
+            if isinstance(exc, FormatoInvalido):
+                mensaje = str(exc)
+            else:
+                logger.exception("Error al procesar el análisis %s", analisis.pk)
+                mensaje = ("No se pudo procesar los archivos. Revisa que sigan el formato de las plantillas "
+                           "e inténtalo de nuevo.")
             analisis.estado        = AnalisisMalla.Estado.ERROR
-            analisis.mensaje_error = str(exc)
+            analisis.mensaje_error = mensaje
             analisis.save()
-            messages.error(request, f"Error al procesar: {exc}")
+            messages.error(request, mensaje)
             return render(request, "malla/subir.html", {"carrera": carrera})
 
     return render(request, "malla/subir.html", {"carrera": carrera})
@@ -200,6 +225,53 @@ def api_stats(request, pk):
         "pct_promedio":   analisis.pct_promedio,
         "creado_en":      analisis.creado_en.isoformat(),
     })
+
+
+PLANTILLAS = {
+    "malla": (
+        "plantilla_malla.xlsx", "Malla",
+        ["Semestre", "Código", "Asignatura", "Créditos", "Prerrequisitos", "Área"],
+        [[1, "MAT101", "Cálculo I", 6, "—", "Cs. Básicas"],
+         [1, "INF101", "Introducción a la Programación", 6, "—", "Computación"],
+         [2, "MAT201", "Cálculo II", 6, "MAT101", "Cs. Básicas"],
+         [2, "INF201", "Estructuras de Datos", 6, "INF101", "Computación"],
+         [3, "INF301", "Algoritmos", 6, "INF201, MAT201", "Computación"]],
+    ),
+    "actas": (
+        "plantilla_actas.xlsx", "Actas",
+        ["Código", "Asignatura", "%reprobación 202510", "%reprobación 202410"],
+        [["MAT101", "Cálculo I", 38, 42], ["INF101", "Introducción a la Programación", 12, 15],
+         ["MAT201", "Cálculo II", 30, 34], ["INF201", "Estructuras de Datos", 22, ""],
+         ["INF301", "Algoritmos", 27, 25]],
+    ),
+}
+
+
+@login_required
+@org_required
+def plantilla(request, nombre):
+    """Plantillas .xlsx con el formato que lee el motor (generadas al vuelo)."""
+    if nombre not in PLANTILLAS:
+        raise Http404("Plantilla no encontrada.")
+    archivo, hoja, columnas, ejemplo = PLANTILLAS[nombre]
+    wb = Workbook()
+    ws = wb.active
+    ws.title = hoja
+    ws.append(columnas)
+    for celda in ws[1]:
+        celda.font = Font(bold=True)
+        celda.fill = PatternFill("solid", fgColor="E7F1EC")
+    for fila in ejemplo:
+        ws.append(fila)
+    for i, col in enumerate(columnas, start=1):
+        ws.column_dimensions[ws.cell(1, i).column_letter].width = max(12, len(col) + 6)
+    ws.freeze_panes = "A2"
+    buf = io.BytesIO()
+    wb.save(buf)
+    response = HttpResponse(buf.getvalue(),
+                            content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    response["Content-Disposition"] = f'attachment; filename="{archivo}"'
+    return response
 
 
 # ── Helper ─────────────────────────────────────────────────────────

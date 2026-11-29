@@ -32,7 +32,7 @@
   <div class="badge badge-gray">
     <i class="ti ti-list" aria-hidden="true" style="font-size:12px"></i> {{ analisis.n_asignaturas }} asignaturas
   </div>
-  <div class="badge {% if analisis.pct_promedio >= 85 %}badge-green{% elif analisis.pct_promedio >= 70 %}badge-yellow{% else %}badge-red{% endif %}">
+  <div class="badge {% if analisis.pct_promedio >= analisis.carrera.umbral_verde %}badge-green{% elif analisis.pct_promedio >= analisis.carrera.umbral_amarillo %}badge-yellow{% else %}badge-red{% endif %}">
     <i class="ti ti-chart-bar" aria-hidden="true" style="font-size:12px"></i> {{ analisis.pct_promedio }}% prom.
   </div>
   {% if analisis.n_criticas > 0 %}
@@ -51,13 +51,15 @@
   </div>
 </div>
 
-<!-- Dashboard embebido en iframe con srcdoc -->
-<!-- Nota: srcdoc necesita escape de atributo HTML normal (el auto-escape de
-     Django), no |escapejs (ese es para strings dentro de <script>, produce
-     <... que un navegador no interpreta dentro de un atributo). El bug
-     original dejaba el HTML generado visible como texto plano. -->
+{% comment %}
+Reporte embebido en iframe con srcdoc.
+- srcdoc usa el escape de atributo normal de Django (no |escapejs).
+- sandbox solo con allow-scripts: el reporte corre en un origen opaco, así que aunque un
+  archivo subido trajera código, no podría leer la sesión ni actuar sobre la Suite.
+{% endcomment %}
 <iframe class="dashboard-frame"
+        sandbox="allow-scripts"
         srcdoc="{{ analisis.html_resultado }}"
-        title="Dashboard estrés de malla {{ analisis.periodo }}">
+        title="Reporte de estrés de malla {{ analisis.periodo }}">
 </iframe>
 {% endblock %}

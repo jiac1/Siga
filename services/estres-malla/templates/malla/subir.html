@@ -1,9 +1,22 @@
 {% extends "base.html" %}
 {% load static %}
-{% block title %}Subir Excel — {{ carrera.nombre }}{% endblock %}
+{% block title %}Nuevo análisis — {{ carrera.nombre }}{% endblock %}
 {% block page_title %}Nuevo análisis · {{ carrera.nombre }}{% endblock %}
 {% block extra_head %}
 <link rel="stylesheet" href="{% static 'malla-picker.css' %}">
+<style>
+/* El input de archivo queda accesible (foco y teclado) pero oculto a la vista: la zona es su <label>. */
+.upload-zone input[type=file].file-oculto { display:block; position:absolute; width:1px; height:1px; opacity:0; overflow:hidden; }
+.upload-zone { display:block; position:relative; }
+.upload-zone:focus-within { border-color: var(--accent); background: var(--accent-bg); box-shadow: var(--siga-focus); }
+.upload-zone.ok { border-color: var(--success); border-style: solid; }
+.formato { font-size:12px; color:var(--t2); line-height:1.55; }
+.formato ul { margin:4px 0 0 18px; }
+.formato strong { color:var(--t1); }
+.descargas { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+.error-form { display:none; margin-top:12px; }
+.error-form.visible { display:flex; }
+</style>
 {% endblock %}
 {% block topbar_actions %}
 <a href="{% url 'malla:carrera_detail' carrera.pk %}" class="btn btn-secondary btn-sm">
@@ -12,160 +25,144 @@
 {% endblock %}
 
 {% block content %}
-<div style="max-width:680px">
-  <form method="POST" enctype="multipart/form-data" id="uploadForm">
+<div style="max-width:720px">
+  <form method="POST" enctype="multipart/form-data" id="uploadForm" novalidate>
     {% csrf_token %}
 
-    <!-- Período -->
     <div class="card">
       <div class="card-title"><i class="ti ti-calendar" aria-hidden="true"></i> Período académico</div>
       <div class="form-group" style="margin:0">
-        <label class="form-label">Período (ej: 202510, 202620)</label>
-        <input type="text" name="periodo" class="form-input"
-               placeholder="202510" maxlength="10" required
-               style="max-width:200px">
+        <label class="form-label" for="id_periodo">Período de las actas (ej: 202510)</label>
+        <input type="text" id="id_periodo" name="periodo" class="form-input" placeholder="202510"
+               maxlength="10" required pattern="[0-9A-Za-z\-]{4,10}" style="max-width:200px"
+               value="{{ request.POST.periodo|default:'' }}">
       </div>
     </div>
 
-    <!-- Archivos -->
     <div class="card">
-      <div class="card-title"><i class="ti ti-file-spreadsheet" aria-hidden="true"></i> Archivos Excel</div>
+      <div class="card-title"><i class="ti ti-file-spreadsheet" aria-hidden="true"></i> Archivos</div>
       <div class="g2">
-
-        <!-- Malla -->
         <div class="form-group" style="margin:0">
-          <label class="form-label">1. Malla curricular</label>
-          <div class="upload-zone" id="zona-malla"
-               onclick="document.getElementById('id_malla').click()">
+          <span class="form-label" id="lbl-malla">1. Malla curricular</span>
+          <label class="upload-zone" id="zona-malla" for="id_malla">
             <i class="ti ti-table" aria-hidden="true"></i>
-            <p>Clic para seleccionar</p>
-            <p style="font-size:10px;margin-top:3px;color:var(--t3)">
-              Malla_ICF_UNAB12210.xlsx
-            </p>
-            <div class="upload-filename" id="nombre-malla"></div>
-          </div>
-          <input type="file" id="id_malla" name="archivo_malla" accept=".xlsx,.xls"
-                 onchange="mostrarNombre(this,'nombre-malla','zona-malla'); limpiarMallaCatalogo();">
-          <button type="button" id="btnMallaExistente" class="btn btn-secondary btn-sm" style="margin-top:8px;width:100%">
+            <p>Arrastra el Excel o haz clic para elegirlo</p>
+            <p style="font-size:11px;margin-top:3px;color:var(--t3)">.xlsx con Código, Asignatura, Semestre…</p>
+            <div class="upload-filename" id="nombre-malla" aria-live="polite"></div>
+            <input type="file" id="id_malla" name="archivo_malla" accept=".xlsx" class="file-oculto"
+                   aria-labelledby="lbl-malla">
+          </label>
+          <button type="button" id="btnMallaExistente" class="btn btn-secondary btn-sm" style="margin-top:8px;width:100%;justify-content:center">
             <i class="ti ti-list" aria-hidden="true"></i> O elegir una malla ya cargada en la Suite
           </button>
           <input type="hidden" name="malla_slug" id="malla_slug" value="">
         </div>
 
-        <!-- Actas -->
         <div class="form-group" style="margin:0">
-          <label class="form-label">2. Actas / tasas de reprobación</label>
-          <div class="upload-zone" id="zona-actas"
-               onclick="document.getElementById('id_actas').click()">
+          <span class="form-label" id="lbl-actas">2. Actas (% de reprobación)</span>
+          <label class="upload-zone" id="zona-actas" for="id_actas">
             <i class="ti ti-file-analytics" aria-hidden="true"></i>
-            <p>Clic para seleccionar</p>
-            <p style="font-size:10px;margin-top:3px;color:var(--t3)">
-              ICF_Varas_Malla_..._proyección.xlsx
-            </p>
-            <div class="upload-filename" id="nombre-actas"></div>
-          </div>
-          <input type="file" id="id_actas" name="archivo_actas"
-                 accept=".xlsx,.xls" required
-                 onchange="mostrarNombre(this,'nombre-actas','zona-actas')">
+            <p>Arrastra el Excel o haz clic para elegirlo</p>
+            <p style="font-size:11px;margin-top:3px;color:var(--t3)">.xlsx con Código y %reprobación por período</p>
+            <div class="upload-filename" id="nombre-actas" aria-live="polite"></div>
+            <input type="file" id="id_actas" name="archivo_actas" accept=".xlsx" class="file-oculto"
+                   aria-labelledby="lbl-actas" required>
+          </label>
         </div>
       </div>
     </div>
 
-    <!-- Formato esperado -->
-    <div class="card">
-      <div class="card-title"><i class="ti ti-info-circle" aria-hidden="true"></i> Formato de archivos</div>
-      <div class="g2" style="font-size:11px;color:var(--t2)">
-        <div>
-          <strong style="display:block;margin-bottom:4px">malla.xlsx — Hoja 1</strong>
-          <code style="display:block;background:var(--bg2);padding:8px;border-radius:6px;line-height:1.8;font-size:10.5px">
-            Col 0: Semestre<br>
-            Col 1: Código<br>
-            Col 2: Asignatura<br>
-            Col 9: Créditos UNAB<br>
-            Col 10: Prerrequisitos
-          </code>
-        </div>
-        <div>
-          <strong style="display:block;margin-bottom:4px">actas.xlsx — Hoja 1</strong>
-          <code style="display:block;background:var(--bg2);padding:8px;border-radius:6px;line-height:1.8;font-size:10.5px">
-            Fila 0: Título<br>
-            Fila 1: Subtítulo<br>
-            Fila 2: Encabezados<br>
-            Col: %reprobación 202510<br>
-            Col: %reprobación 202410
-          </code>
-        </div>
+    <div class="card formato">
+      <div class="card-title"><i class="ti ti-info-circle" aria-hidden="true"></i> Formato de los archivos</div>
+      <p>La app busca la fila de encabezados sola (en las primeras 60 filas de cada hoja) y reconoce las
+        columnas sin importar su orden, mayúsculas ni tildes.</p>
+      <ul>
+        <li><strong>Malla:</strong> «Código» y «Asignatura» obligatorias; «Semestre», «Créditos»,
+          «Prerrequisitos» (códigos separados por coma) y «Área» si las tienes. El semestre también puede
+          venir como filas de grupo («1er Semestre») sobre sus asignaturas.</li>
+        <li><strong>Actas:</strong> «Código» y una o más columnas «%reprobación» con el período
+          (ej. «%reprobación 202510»). Si hay varias se promedian las dos más recientes. También sirve
+          «%aprobación».</li>
+        <li>Las asignaturas que no aparezcan en las actas se muestran como <em>sin dato</em>: no se inventan
+          porcentajes.</li>
+      </ul>
+      <div class="descargas">
+        <a class="btn btn-secondary btn-sm" href="{% url 'malla:plantilla' 'malla' %}" download>
+          <i class="ti ti-download" aria-hidden="true"></i> Plantilla de malla</a>
+        <a class="btn btn-secondary btn-sm" href="{% url 'malla:plantilla' 'actas' %}" download>
+          <i class="ti ti-download" aria-hidden="true"></i> Plantilla de actas</a>
       </div>
     </div>
 
-    <!-- Botón -->
     <div style="display:flex;gap:10px;align-items:center">
       <button type="submit" class="btn btn-primary" id="btnSubmit">
         <i class="ti ti-cpu" aria-hidden="true"></i> Generar análisis
       </button>
-      <span id="procesando" style="display:none;font-size:12px;color:var(--t2)">
-        <i class="ti ti-loader-2" aria-hidden="true" style="animation:spin 1s linear infinite;display:inline-block"></i>
-        Procesando…
+      <span id="procesando" role="status" style="display:none;font-size:12px;color:var(--t2)">
+        <span class="spin" aria-hidden="true"></span>&nbsp;Procesando…
       </span>
     </div>
+    <div class="alert alert-error error-form" id="errorForm" role="alert"></div>
   </form>
 </div>
 
-<style>
-@keyframes spin { to { transform: rotate(360deg); } }
-</style>
-
 <script>
+const $id = (id) => document.getElementById(id);
 function mostrarNombre(input, labelId, zonaId) {
   const name = input.files[0]?.name || "";
-  document.getElementById(labelId).textContent = name;
-  document.getElementById(zonaId).style.borderColor = name ? "var(--success)" : "";
+  $id(labelId).textContent = name;
+  $id(zonaId).classList.toggle("ok", !!name);
 }
-document.getElementById("uploadForm").addEventListener("submit", () => {
-  document.getElementById("btnSubmit").disabled = true;
-  document.getElementById("procesando").style.display = "inline-flex";
-});
+function limpiarMallaCatalogo() { $id("malla_slug").value = ""; }
 
-function limpiarMallaCatalogo(){
-  document.getElementById("malla_slug").value = "";
-}
-document.getElementById("btnMallaExistente").addEventListener("click", ()=>{
+$id("id_malla").addEventListener("change", (e) => { mostrarNombre(e.target, "nombre-malla", "zona-malla"); limpiarMallaCatalogo(); });
+$id("id_actas").addEventListener("change", (e) => mostrarNombre(e.target, "nombre-actas", "zona-actas"));
+
+$id("btnMallaExistente").addEventListener("click", () => {
   SuiteMallaPicker.open({
     basePath: "{{ mallas_base_url }}",
-    onSelect: (data)=>{
-      document.getElementById("malla_slug").value = data.slug;
-      document.getElementById("id_malla").value = "";
-      document.getElementById("nombre-malla").textContent = data.nombre + " (catálogo Suite)";
-      document.getElementById("zona-malla").style.borderColor = "var(--success)";
+    onSelect: (data) => {
+      $id("malla_slug").value = data.slug;
+      $id("id_malla").value = "";
+      $id("nombre-malla").textContent = data.nombre + " (catálogo de la Suite)";
+      $id("zona-malla").classList.add("ok");
     }
   });
 });
-document.getElementById("uploadForm").addEventListener("submit", (e)=>{
-  const tieneArchivo = document.getElementById("id_malla").files.length > 0;
-  const tieneCatalogo = !!document.getElementById("malla_slug").value;
-  if(!tieneArchivo && !tieneCatalogo){
+
+$id("uploadForm").addEventListener("submit", (e) => {
+  const errores = [];
+  const periodo = $id("id_periodo");
+  if (!periodo.value.trim()) errores.push("Escribe el período de las actas (ej: 202510).");
+  else if (!periodo.checkValidity()) errores.push("El período debe tener entre 4 y 10 letras, números o guiones.");
+  if (!$id("id_malla").files.length && !$id("malla_slug").value) errores.push("Sube la malla o elige una de la Suite.");
+  if (!$id("id_actas").files.length) errores.push("Sube el archivo de actas.");
+  const caja = $id("errorForm");
+  if (errores.length) {
     e.preventDefault();
-    alert("Sube un archivo de malla o elige una existente del catálogo.");
+    caja.textContent = errores.join(" ");
+    caja.classList.add("visible");
+    return;
   }
+  caja.classList.remove("visible");
+  $id("btnSubmit").disabled = true;
+  $id("procesando").style.display = "inline-flex";
 });
 
-// Drag & drop
-["zona-malla","zona-actas"].forEach(id => {
-  const zona = document.getElementById(id);
-  zona.addEventListener("dragover", e => { e.preventDefault(); zona.classList.add("drag"); });
+// Arrastrar y soltar sobre las zonas
+[["zona-malla", "id_malla", "nombre-malla"], ["zona-actas", "id_actas", "nombre-actas"]].forEach(([zonaId, inputId, labelId]) => {
+  const zona = $id(zonaId);
+  zona.addEventListener("dragover", (e) => { e.preventDefault(); zona.classList.add("drag"); });
   zona.addEventListener("dragleave", () => zona.classList.remove("drag"));
-  zona.addEventListener("drop", e => {
+  zona.addEventListener("drop", (e) => {
     e.preventDefault(); zona.classList.remove("drag");
-    const inputId = id === "zona-malla" ? "id_malla" : "id_actas";
-    const labelId = id === "zona-malla" ? "nombre-malla" : "nombre-actas";
-    const input = document.getElementById(inputId);
-    if (e.dataTransfer.files.length) {
-      const dt = new DataTransfer();
-      dt.items.add(e.dataTransfer.files[0]);
-      input.files = dt.files;
-      mostrarNombre(input, labelId, id);
-      if(inputId === "id_malla") limpiarMallaCatalogo();
-    }
+    if (!e.dataTransfer.files.length) return;
+    const dt = new DataTransfer();
+    dt.items.add(e.dataTransfer.files[0]);
+    const input = $id(inputId);
+    input.files = dt.files;
+    mostrarNombre(input, labelId, zonaId);
+    if (inputId === "id_malla") limpiarMallaCatalogo();
   });
 });
 </script>

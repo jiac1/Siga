@@ -11,4 +11,5 @@ urlpatterns = [
     path("analisis/<int:pk>/",            views.ver_analisis,    name="ver_analisis"),
     path("analisis/<int:pk>/descargar/",  views.descargar_html,  name="descargar_html"),
     path("analisis/<int:pk>/api/",        views.api_stats,       name="api_stats"),
+    path("plantillas/<slug:nombre>.xlsx", views.plantilla,       name="plantilla"),
 ]
