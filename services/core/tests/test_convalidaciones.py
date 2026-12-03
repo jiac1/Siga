@@ -130,3 +130,30 @@ def test_purga_anonimiza_solicitudes_vencidas(client, suite):
     sol = Solicitud.objects.get(folio=folio)
     assert sol.nombres == "anonimizado" and "maria" not in sol.correo
     assert sol.items.count() == 3, "los datos académicos se conservan"
+
+
+def test_certificado_descarta_contenido_inesperado(client, suite):
+    """El triaje llega desde un formulario público: no puede llevar HTML a la bandeja de gestión."""
+    malo = {
+        "veredicto": "firmado",
+        "inst": {"nombre": {"x": 1}},
+        "flags": {"length": "<img src=x onerror=alert(1)>"},
+        "extra": "<script>",
+    }
+    r = client.post(API + "/solicitudes", postulante(certificado_verificacion=malo), content_type="application/json")
+    assert r.status_code == 201
+    sol = Solicitud.objects.get(folio=r.json()["folio"])
+    assert sol.certificado_verificacion == {"veredicto": "firmado", "inst": None, "flags": []}
+
+
+def test_id_de_origen_debe_coincidir_con_el_nombre(client, suite):
+    """Un id ajeno no debe asociar la decisión a otra asignatura del catálogo."""
+    a, b = Asignatura.objects.filter(carrera__slug="usach-civil-informatica").order_by("pk")[:2]
+    entradas = [
+        {"nombre": a.nombre, "asignatura_origen_id": b.pk},
+        {"nombre": "Asignatura que no existe", "asignatura_origen_id": b.pk},
+    ]
+    r = client.post(API + "/solicitudes", postulante(asignaturas=entradas), content_type="application/json")
+    sol = Solicitud.objects.get(folio=r.json()["folio"])
+    ids = dict(sol.items.values_list("asignatura_origen_nombre", "asignatura_origen_id"))
+    assert ids == {a.nombre: a.pk, "Asignatura que no existe": None}

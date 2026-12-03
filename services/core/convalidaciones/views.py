@@ -127,6 +127,30 @@ class SugerenciasView(APIView):
         return Response({"carrera_destino": s.validated_data["carrera_destino"].slug, "resultados": resultado})
 
 
+VEREDICTOS_CERTIFICADO = ("firmado", "firmado_revisar", "sospechoso", "sin_firma")
+
+
+def limpiar_certificado(valor) -> dict:
+    """Conserva solo los campos esperados del triaje, con su tipo.
+
+    El triaje lo calcula el navegador del postulante: es un dato declarado, no verificado.
+    """
+    if not isinstance(valor, dict) or valor.get("veredicto") not in VEREDICTOS_CERTIFICADO:
+        return {}
+    inst = valor.get("inst")
+    nombre = inst.get("nombre") if isinstance(inst, dict) else None
+    flags = valor.get("flags")
+    return {
+        "veredicto": valor["veredicto"],
+        "inst": {"nombre": nombre[:200]} if isinstance(nombre, str) else None,
+        "flags": [
+            {"n": str(f.get("n", ""))[:10], "t": str(f.get("t", ""))[:300]}
+            for f in (flags if isinstance(flags, list) else [])[:20]
+            if isinstance(f, dict)
+        ],
+    }
+
+
 class SolicitudEntradaSerializer(serializers.Serializer):
     tipo_documento = serializers.ChoiceField(choices=Solicitud.TipoDocumento.choices)
     documento = serializers.CharField(max_length=20)
@@ -147,6 +171,9 @@ class SolicitudEntradaSerializer(serializers.Serializer):
     institucion_origen_texto = serializers.CharField(max_length=200, required=False, allow_blank=True)
     certificado_verificacion = serializers.JSONField(required=False)
     asignaturas = ItemEntradaSerializer(many=True, min_length=1, max_length=80)
+
+    def validate_certificado_verificacion(self, v):
+        return limpiar_certificado(v)
 
     def validate_consentimiento(self, v):
         if not v:
@@ -174,15 +201,17 @@ class SolicitudesView(APIView):
         s.is_valid(raise_exception=True)
         d = s.validated_data
         # Las asignaturas elegidas desde el catálogo se vinculan a su registro de origen
-        # (por id o por nombre exacto) para poder crear precedentes al resolver.
-        validos_origen, por_nombre = set(), {}
+        # para poder crear precedentes al resolver. El id enviado solo vale si su nombre coincide:
+        # si no, se podría asociar una decisión a otra asignatura del catálogo.
+        nombres_origen, por_nombre = {}, {}
         if d.get("carrera_origen"):
             for pk, nombre in d["carrera_origen"].asignaturas.values_list("pk", "nombre"):
-                validos_origen.add(pk)
-                por_nombre.setdefault(nombre.strip().lower(), pk)
+                nombres_origen[pk] = nombre.strip().lower()
+                por_nombre.setdefault(nombres_origen[pk], pk)
         for entrada in d["asignaturas"]:
-            if not entrada.get("asignatura_origen_id"):
-                entrada["asignatura_origen_id"] = por_nombre.get(entrada["nombre"].strip().lower())
+            nombre = entrada["nombre"].strip().lower()
+            if nombres_origen.get(entrada.get("asignatura_origen_id")) != nombre:
+                entrada["asignatura_origen_id"] = por_nombre.get(nombre)
         # Las sugerencias se recalculan en el servidor: no se confía en el puntaje enviado por el cliente.
         sugerencias = servicio.sugerir(d["carrera_destino"], d["asignaturas"])
         ahora = timezone.now()
@@ -211,12 +240,11 @@ class SolicitudesView(APIView):
                     if aprobada is False
                     else (mejor.get("estado") or Item.Sugerencia.SIN_COINCIDENCIA)
                 )
-                origen_id = entrada.get("asignatura_origen_id")
                 items.append(
                     Item(
                         solicitud=sol,
                         asignatura_origen_nombre=entrada["nombre"],
-                        asignatura_origen_id=origen_id if origen_id in validos_origen else None,
+                        asignatura_origen_id=entrada["asignatura_origen_id"],
                         nota=entrada.get("nota"),
                         aprobada_en_origen=aprobada,
                         asignatura_destino_id=mejor.get("destino_id"),

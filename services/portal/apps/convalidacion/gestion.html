@@ -73,7 +73,7 @@
   const API = (window.SUITE_CONFIG || {}).coreApi || "/core/api/v1";
   const ESTADOS = [["recibida", "Recibidas", "info"], ["en_revision", "En revisión", "warn"], ["resuelta", "Resueltas", "ok"], ["descartada", "Descartadas", "err"], ["", "Todas", "neutro"]];
   const CLASE = Object.fromEntries(ESTADOS.map(([e, , c]) => [e, c]));
-  const VEREDICTO = { firmado: "Firma digital válida", firmado_revisar: "Firmado, revisar", sospechoso: "Sospechoso", sin_firma: "Sin firma digital" };
+  const VEREDICTO = { firmado: "Firma digital detectada", firmado_revisar: "Firmado, revisar", sospechoso: "Sospechoso", sin_firma: "Sin firma digital" };
   const SUG = { convalidable: "ok", revision: "warn", sin_coincidencia: "neutro", no_aprobada: "err" };
   const fecha = (d) => d ? new Date(d).toLocaleDateString("es-CL", { day: "numeric", month: "short", year: "numeric" }) : "";
   let filtro = "recibida", texto = "", detalle = null;
@@ -219,7 +219,7 @@
           <div class="cv-dato"><small>Documento</small>${esc(d.postulante_detalle.documento)}</div>
           <div class="cv-dato"><small>Contacto</small>${esc(d.postulante_detalle.correo)}${d.postulante_detalle.telefono ? " · " + esc(d.postulante_detalle.telefono) : ""}</div>
           <div class="cv-dato"><small>Recibida</small>${fecha(d.creada_en)}</div>
-          <div class="cv-dato"><small>Certificado de notas</small>${cert.veredicto ? esc(VEREDICTO[cert.veredicto] || cert.veredicto) + (cert.inst && cert.inst.nombre ? " · " + esc(cert.inst.nombre) : "") + (cert.flags && cert.flags.length ? ` · ${cert.flags.length} alerta(s)` : "") : "No adjuntó certificado"}</div>
+          <div class="cv-dato"><small>Certificado de notas</small>${cert.veredicto ? esc(VEREDICTO[cert.veredicto] || cert.veredicto) + (cert.inst && cert.inst.nombre ? " · " + esc(cert.inst.nombre) : "") + (Array.isArray(cert.flags) && cert.flags.length ? ` · ${cert.flags.length} alerta(s)` : "") + " · <i>declarado por el postulante, sin verificar</i>" : "No adjuntó certificado"}</div>
         </div>
       </section>
       <section class="cv-card">
