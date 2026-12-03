@@ -114,7 +114,7 @@ El desarrollo siguió una metodología iterativa orientada a sistemas de ingenie
 * **Ingeniería Basada en Evidencia y Líneas Base Empíricas:** Tanto el motor de convalidaciones como el motor UCTP se compararon cuantitativamente contra sus respectivas líneas base originales antes de consolidarse.
 * **Integración Continua (CI/CD):** Pipeline automatizado en GitHub Actions (`.github/workflows/ci.yml`) que ejecuta análisis estático y formato (`ruff check` / `ruff format`), suite completa de pruebas `pytest` en los 4 paquetes/servicios, compuertas de regresión algorítmica (`evaluar_motor.py --min-f1 0.90` y `evaluar_uctp.py`) y validación sintáctica de infraestructura (`terraform validate`).
 
-![Cronograma de Hitos y Trazabilidad SIGA-DSS (Agosto – Noviembre 2026)](docs/img/gantt_cronograma.png)
+![Cronograma de Hitos y Trazabilidad SIGA-DSS (Agosto – Noviembre 2026)](img/gantt_cronograma.png)
 
 ### 3.2. Conjuntos de Datos Verificables y Líneas Base
 
@@ -151,13 +151,13 @@ Se definieron criterios cuantitativos verificables en cuatro dimensiones:
 
 SIGA-DSS articula los módulos en un ciclo cerrado entre la **Gestión Curricular (Demanda Pedagógica)** —trayectoria DAG, diagnóstico de estrés y convalidaciones— y la **Gestión de Capacidad (Oferta Operativa)** —ocupación espacial de salas y optimización combinatoria de horarios— bajo un gateway unificado.
 
-![Arquitectura del Sistema de Soporte a la Decisión (DSS) en Ciclo Cerrado](docs/img/dss_ciclo_cerrado.png)
+![Arquitectura del Sistema de Soporte a la Decisión (DSS) en Ciclo Cerrado](img/dss_ciclo_cerrado.png)
 
 ### 4.2. Arquitectura de Contenedores (Modelo C4) y Decisiones de Diseño
 
 La topología implementa paridad exacta entre el entorno local (`docker-compose.yml` con gateway Nginx en `:8080`) y la arquitectura declarada en AWS Terraform (`infra/terraform/` con CloudFront + ALB + ECS Fargate + RDS PostgreSQL 16 + S3).
 
-![Modelo C4: Diagrama de Contenedores de la Plataforma SIGA-DSS](docs/img/c4_contenedores.png)
+![Modelo C4: Diagrama de Contenedores de la Plataforma SIGA-DSS](img/c4_contenedores.png)
 
 Las decisiones arquitectónicas clave responden a cuatro pilares de calidad:
 1. **Desacoplamiento por Microservicios y Licenciamiento Comercial:** Cada aplicación Django (`core`, `mapa-calor`, `estres-malla`) mantiene configuración, dependencias, pruebas y despliegue independientes; los front-ends estáticos (`malla`, `horarios`, `convalidacion`, `siga`) se sirven desde el portal sin acoplarse al ciclo de vida del backend. Cada servicio opera tanto en `SUITE_MODE=suite` (integrado con SSO) como en `standalone`.
@@ -169,7 +169,7 @@ Las decisiones arquitectónicas clave responden a cuatro pilares de calidad:
 
 El flujo de ingestión transforma resoluciones oficiales y mallas externas en catálogos estructurados validados topológicamente:
 
-![Pipeline de Transformación y Normalización de Datos (ETL)](docs/img/pipeline_etl.png)
+![Pipeline de Transformación y Normalización de Datos (ETL)](img/pipeline_etl.png)
 
 El esquema relacional implementado en el código fuente se organiza por dominio acotado:
 * **Servicio `core` — App `identidad` (`services/core/identidad/models.py`):** `Organizacion` (tenant multi-institución y dominios de correo permitidos), `Usuario` (`AbstractUser` con correo como `USERNAME_FIELD` y roles `superadmin`, `admin_institucion`, `staff`, `docente`, `estudiante`), `Modulo`, `Licencia` (contratos por institución con vigencia temporal y plan `piloto`/`estandar`/`suite`) y `EventoAuditoria`.
@@ -249,7 +249,7 @@ Dado que el *Gold Standard* comprende **112 asignaturas** (69 positivos, 43 nega
 
 **Nota:** En las líneas base alternativas sin diccionario (LSA/SVD y Char n-gram), el umbral marcado con asterisco corresponde al valor óptimo $\tau_{\text{cal}}$ calibrado por búsqueda en grilla ($\tau \in [0,18; 0,66]$) maximizando $F_1$ (desempatando por especificidad), dado que sus escalas de similitud difieren del umbral operativo fijo $\tau = 0,45$ del motor híbrido.
 
-![Evaluación Estadística del Motor de Convalidación sobre Gold Standard](docs/img/fig_eval_convalidacion.png)
+![Evaluación Estadística del Motor de Convalidación sobre Gold Standard](img/fig_eval_convalidacion.png)
 
 * **Descomposición del Desempeño y Comparación con Alternativas Semánticas:** En consultas de catálogo compuestas únicamente por el título corto de la asignatura de origen (2 a 5 palabras), los modelos vectoriales densos sin supervisión (`LSA/SVD k=32`, $F_1=0,429$) sufren alta tasa de falsos positivos (especificidad $0,093$) al proyectar ramos distintos de una misma área (p. ej., *Cálculo I* vs. *Cálculo II* o *Física General* vs. *Física Moderna*) hacia el mismo subespacio latente, mientras que `Char n-gram TF-IDF` ($F_1=0,455$) captura raíces morfológicas pero falla ante sinónimos curriculares (*Intro. a la Programación* vs. *Fundamentos de Computación*). La ablación demuestra que el **núcleo léxico Dice-IDF con penalización explícita de nivel romano/arábigo aporta la mayor ganancia estructural** ($\Delta F_1 = +0,745$, llegando a **$F_1 = 0,774$** y **$\text{Top-3} = 0,986$** sin usar un solo concepto manual), mientras que el diccionario curado de 50 conceptos aporta el salto complementario ($\Delta F_1 = +0,183$, hasta **$0,957$**) al resolver equivalencias terminológicas propias del dominio.
 * **Separación Calibración/Evaluación y Generalización entre Universidades (LOPO CV):** Al calibrar el umbral $\tau^*$ en 2 pares universitarios y evaluar a ciegas en el 3.er par retenido, el motor alcanza **$F_1 = 0,964$**. Más aún, en la prueba estricta **LOPO con poda de conceptos** —donde se eliminan del diccionario todos los conceptos que no se activen en los 2 pares de entrenamiento (conservando solo 30–35 de los 50 conceptos)— el desempeño fuera de muestra se mantiene en **$F_1 = 0,925$** ($P=0,954, R=0,899, \text{Top-3}=1,000$), confirmando que el motor generaliza entre mallas de ingeniería de distintas universidades chilenas y no depende de sobreajuste al par evaluado. Aun así, dado el tamaño muestral ($n=112$) y la especialización del glosario en ciencias básicas e ingeniería, **no se afirma generalización directa a otras disciplinas (salud, derecho o humanidades)** sin extender la taxonomía conceptual.
@@ -279,7 +279,7 @@ La Tabla 3 reporta las métricas estructurales reales obtenidas en **16,1 ms** s
 | Ingeniería Industrial | 34 | 29 | 8 | 0 | **192** | 5,65 | `FMMA015` Fund. Matemáticas ($14 / 5 / 19$) |
 | **Total / Promedio Facultad (10 mallas)** | **486** | **570** | **—** | **0** | **5.664** | **11,65** | — |
 
-![Diagnóstico Curricular Analytics (DAG) en la Facultad de Ingeniería UNAB](docs/img/fig_curricular_analytics.png)
+![Diagnóstico Curricular Analytics (DAG) en la Facultad de Ingeniería UNAB](img/fig_curricular_analytics.png)
 
 En el caso focal de **Ingeniería Civil Informática (Plan 12210)**, el análisis revela dos cadenas críticas convergentes: la **línea de programación y computación** encabezada por `TDFI102` (*Introducción a la Programación*, S1, $b=25, d=7, c=32$, bloqueando el **52,1%** de la carrera) y `PTEC101` (*Algoritmos y Estructuras de Datos*, S3, $b=22, d=7, c=29$), y la **línea matemática** encabezada por `FMMP012` (*Introducción a las Matemáticas*, S1, $b=14, d=8, c=22$) y `FMMP112` (*Cálculo Diferencial*, S2, $b=12, d=8, c=20$), que constituyen el camino crítico de mayor profundidad ($d=8$ semestres).
 
@@ -306,7 +306,7 @@ La Tabla 4 reporta el benchmark reproducible ejecutado mediante `scripts/evaluac
 | | **Branch & Bound** | **5/5** | **19,0** | **-42,4%** | **0 (-100%)** | **5** | **0** | 416 (8) | 26,08 |
 | | Recocido Simulado | 5/5 | 21,0 | -36,4% | 0 (-100%) | 4 | 4 | 2.506 (0) | 23,62 |
 
-![Benchmark del Motor Combinatorio UCTP](docs/img/fig_benchmark_uctp.png)
+![Benchmark del Motor Combinatorio UCTP](img/fig_benchmark_uctp.png)
 
 * **Hallazgos Clave:** *Branch-and-Bound* alcanza el óptimo exacto en todas las instancias explorando únicamente el **1,76%** del espacio en la instancia grande (3.564 nodos de 202.500 combinaciones en 199,7 ms) gracias a MRV y a la cota inferior admisible. *Simulated Annealing* demuestra un tiempo casi constante (**22,6–28,8 ms**, casi **9× más rápido** en la instancia grande), reduciendo ventanas a cero a cambio de concentrar mayor carga diaria (trade-off multi-objetivo explícito en $f(x)$).
 * **Auditoría $H_2/H_3$ y Verificación E2E en Navegador:** La instancia auditada detectó exactamente el conflicto de sala ($H_2=1$) y el conflicto de docente ($H_3=1$) inyectados. Adicionalmente, una prueba E2E con Chromium/Playwright sobre `services/portal/apps/horarios/index.html` cargando `horarios_prueba.xlsx` y `malla_horarios_prueba.xlsx` generó 8 horarios libres de topes (`0 ventanas`, `2 días activos`, $f(x)=4,0$, `0 conflictos H2/H3`) con **0 errores de consola JavaScript**.
@@ -329,7 +329,7 @@ Para verificar la capacidad de generalización más allá de instancias sintéti
 | | **Branch & Bound** | **3/30 (10,0%)** | **43,33** | **-17,2%** | **8,67** | **-25,7%** | **89,89** |
 | | **Recocido Simulado** | **3/30 (10,0%)** | **43,33** | **-17,2%** | **8,67** | **-25,7%** | 108,44 |
 
-![Evaluación Externa UCTP sobre Benchmarks Estándar ITC-2019](docs/img/fig_benchmark_itc2019.png)
+![Evaluación Externa UCTP sobre Benchmarks Estándar ITC-2019](img/fig_benchmark_itc2019.png)
 
 Para interpretar con rigor metodológico la Tabla 5, es indispensable distinguir **tres dimensiones ortogonales** del experimento:
 

@@ -83,7 +83,7 @@ Actualmente, las herramientas diseñadas para asistir al estudiante y a la gesti
 ### 4.1. El Concepto de Sistema de Soporte a la Decisión (DSS) en Ciclo Cerrado
 Frente a esta dispersión, **SIGA-DSS** (Sistema Integrado de Gestión Académica) se diseña como un **Sistema de Soporte a la Decisión (DSS)** que opera en un **ciclo cerrado de retroalimentación**, unificando la *Gestión Curricular* (Demanda Pedagógica) con la *Gestión de Capacidad* (Oferta Operativa del Campus):
 
-![Arquitectura del Sistema de Soporte a la Decisión (DSS) en Ciclo Cerrado](docs/img/dss_ciclo_cerrado.png)
+![Arquitectura del Sistema de Soporte a la Decisión (DSS) en Ciclo Cerrado](../img/dss_ciclo_cerrado.png)
 
 ### 4.2. Matriz de Módulos de SIGA-DSS
 
@@ -191,7 +191,7 @@ El proyecto adopta una metodología híbrida orientada a sistemas de ingeniería
 
 ### 9.1. Planificación Temporal y Trazabilidad por Hitos
 
-![Cronograma de Hitos y Trazabilidad Temporal de SIGA-DSS](docs/img/gantt_cronograma.png)
+![Cronograma de Hitos y Trazabilidad Temporal de SIGA-DSS](../img/gantt_cronograma.png)
 
 ### 9.2. Matriz de Riesgos y Estrategias de Mitigación
 
@@ -208,7 +208,7 @@ El proyecto adopta una metodología híbrida orientada a sistemas de ingeniería
 
 ### 10.1. Modelo C4: Diagrama de Contenedores
 
-![Modelo C4: Diagrama de Contenedores de la Plataforma SIGA-DSS](docs/img/c4_contenedores.png)
+![Modelo C4: Diagrama de Contenedores de la Plataforma SIGA-DSS](../img/c4_contenedores.png)
 
 ### 10.2. Justificación Técnica por Pilares de Calidad
 1. **Mantenibilidad y Modularidad**:
@@ -261,7 +261,7 @@ La búsqueda para una carrera completa de 50 ramos toma **~400 ms**, eliminando 
 
 ### 12.2. Pipeline de Transformación de Datos (ETL)
 
-![Pipeline de Transformación y Normalización de Datos (ETL)](docs/img/pipeline_etl.png)
+![Pipeline de Transformación y Normalización de Datos (ETL)](../img/pipeline_etl.png)
 
 ### 12.3. Modelo de Entidades de Base de Datos
 * **Core**: Tablas de `SolicitudConvalidacion`, `DetalleAsignatura`, `MallaOficial` e `HistorialEquivalencias`.

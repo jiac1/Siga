@@ -2,6 +2,16 @@
 
 Plataforma web unificada (Sistema de Soporte a la Decisión Curricular y Logística, Facultad de Ingeniería, Universidad Andrés Bello, sede Santiago): Malla curricular DAG, Convalidación de asignaturas con IA, Generador de horarios (UCTP), Mapa de calor de salas, y Estrés de malla (*MallaIQ*). Cada módulo funciona por sí solo o como suite, con inicio de sesión único y licencias por módulo. La presentación pública del producto (sitio SIGA) es un servicio aparte, independiente de la suite.
 
+## Avances posteriores a la E3
+
+- **Suite integrada:** una sola cuenta, selector de aplicaciones y «Continúa donde quedaste».
+- **Cinco aplicaciones rediseñadas** con la misma identidad visual y accesibilidad WCAG 2.1 AA.
+- **Convalidación con gestión completa:** bandeja para la Dirección de Carrera, decisiones y precedentes.
+- **Horarios:** detecta topes por hora real entre módulos diurnos y vespertinos.
+- **199 pruebas:** 102 unitarias y 97 de extremo a extremo en un navegador real.
+
+Presentación: [`docs/Presentacion_Avances_SIGA_DSS.pptx`](docs/Presentacion_Avances_SIGA_DSS.pptx) · Toda la documentación: [`docs/`](docs/README.md) · Versión anterior a estos avances: etiqueta [`version-e3`](https://github.com/jiac1/Siga/tree/version-e3) ([comparar](https://github.com/jiac1/Siga/compare/version-e3...main))
+
 ---
 
 ## Ejecutar la demo
@@ -45,12 +55,14 @@ packages/suite-sso     librería compartida de SSO (JWT HS256)
 data/                  catálogo curricular (10 mallas UNAB + 27 mallas de 11 universidades + Gold Standard)
 scripts/               catálogo, evaluación de motores (convalidación, UCTP, suite) y compilación de informes
 deploy/ infra/         Docker, nginx, Terraform (AWS)
+docs/                  informe, presentaciones, póster y evidencia (índice en docs/README.md)
+tests/e2e              pruebas en navegador real (Playwright + axe)
 ```
 
 ## Pruebas y evaluación reproducible
 
 ```bash
-# Suite automatizada (69 pruebas: suite-sso, core, mapa-calor, estres-malla)
+# Suite automatizada (102 pruebas: suite-sso, core, mapa-calor, estres-malla)
 python -m pytest packages/suite-sso
 (cd services/core && python -m pytest)
 (cd services/mapa-calor && python -m pytest)
